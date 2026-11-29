@@ -15,6 +15,7 @@ from capa4_metodos import (
 
 
 METODOS = (jacobi, gauss_seidel, sor, ssor)
+METODOS_STUB = (sor, ssor)
 
 
 def test_los_metodos_tienen_la_misma_firma_tipificada() -> None:
@@ -44,7 +45,7 @@ def test_los_metodos_tienen_la_misma_firma_tipificada() -> None:
         assert inspect.signature(metodo) == firma_esperada
 
 
-@pytest.mark.parametrize("metodo", METODOS)
+@pytest.mark.parametrize("metodo", METODOS_STUB)
 def test_los_stubs_indican_que_no_estan_implementados(metodo) -> None:
     matriz = MatrizDispersa(n=1, diagonal=[1.0], vecinos=[[]], b=[1.0])
 

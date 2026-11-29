@@ -9,7 +9,7 @@ class MatrizDispersa:
 
     n: int
     diagonal: list[float]
-    vecinos: list[list[tuple[int, float]]]
+    vecinos: list[list[tuple[int, float] | list[int | float]]]
     b: list[float]
 
 
@@ -17,9 +17,9 @@ class MatrizDispersa:
 class ResultadoSolucion:
     """Solución y métricas producidas por un método iterativo."""
 
-    solucion: list[float]
+    potenciales: list[float]
     iteraciones: int
     tiempo_s: float
     convergio: bool
     residual_max: float
-    historial_error: list[float]
+    historial: list[float]
