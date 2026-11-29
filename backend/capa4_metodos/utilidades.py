@@ -20,6 +20,12 @@ def validar_sistema(
         raise ValueError("Ningún elemento de la diagonal puede ser cero")
 
 
+def validar_omega(omega: float) -> None:
+    """Exige que el parámetro de relajación esté estrictamente entre 0 y 2."""
+    if not 0 < omega < 2:
+        raise ValueError("omega debe cumplir 0 < omega < 2")
+
+
 def residual_max(matriz: MatrizDispersa, v: list[float]) -> float:
     """Calcula ``||b - G·V||∞`` recorriendo la diagonal y sus vecinos."""
     return max(
