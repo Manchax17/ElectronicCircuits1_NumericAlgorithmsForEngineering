@@ -2,8 +2,6 @@
 
 import inspect
 
-import pytest
-
 from capa4_metodos import (
     MatrizDispersa,
     ResultadoSolucion,
@@ -15,7 +13,6 @@ from capa4_metodos import (
 
 
 METODOS = (jacobi, gauss_seidel, sor, ssor)
-METODOS_STUB = (sor, ssor)
 
 
 def test_los_metodos_tienen_la_misma_firma_tipificada() -> None:
@@ -45,9 +42,12 @@ def test_los_metodos_tienen_la_misma_firma_tipificada() -> None:
         assert inspect.signature(metodo) == firma_esperada
 
 
-@pytest.mark.parametrize("metodo", METODOS_STUB)
-def test_los_stubs_indican_que_no_estan_implementados(metodo) -> None:
-    matriz = MatrizDispersa(n=1, diagonal=[1.0], vecinos=[[]], b=[1.0])
+def test_los_cuatro_metodos_resuelven_sistema_1x1() -> None:
+    matriz = MatrizDispersa(n=1, diagonal=[2.0], vecinos=[[]], b=[2.0])
 
-    with pytest.raises(NotImplementedError):
-        metodo(matriz, 1e-6, 1.0, 100)
+    for metodo in METODOS:
+        resultado = metodo(matriz, 1e-8, 1.0, 100)
+
+        assert isinstance(resultado, ResultadoSolucion)
+        assert resultado.convergio is True
+        assert resultado.potenciales == [1.0]
