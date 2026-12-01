@@ -11,6 +11,9 @@ import type {
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api'
 
+const SIN_BACKEND =
+  'No se pudo conectar con el backend. Arránquelo en otra terminal: cd backend && source .venv/bin/activate && uvicorn main:app --reload'
+
 /** Error de la API: un 422 trae un mensaje por campo, en español. */
 export class ErrorApi extends Error {
   constructor(
@@ -31,8 +34,11 @@ async function pedir<T>(ruta: string, cuerpo?: unknown): Promise<T> {
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
     })
   } catch {
-    throw new ErrorApi('No se pudo conectar con el servidor. ¿Está corriendo el backend (uvicorn) en el puerto 8000?', 0)
+    throw new ErrorApi(SIN_BACKEND, 0)
   }
+  // Con el backend apagado, el proxy de Vite responde 500 en texto plano, sin el JSON de la API.
+  const esJson = respuesta.headers.get('content-type')?.includes('application/json')
+  if (respuesta.status >= 500 && !esJson) throw new ErrorApi(SIN_BACKEND, respuesta.status)
   if (!respuesta.ok) {
     let mensaje = `El servidor respondió ${respuesta.status}.`
     let errores: ErrorCampo[] = []
@@ -45,7 +51,7 @@ async function pedir<T>(ruta: string, cuerpo?: unknown): Promise<T> {
     }
     throw new ErrorApi(mensaje, respuesta.status, errores)
   }
-  return respuesta.headers.get('content-type')?.includes('application/json')
+  return esJson
     ? ((await respuesta.json()) as T)
     : ((await respuesta.text()) as T)
 }
