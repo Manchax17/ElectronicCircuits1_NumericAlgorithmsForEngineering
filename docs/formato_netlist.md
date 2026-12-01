@@ -49,6 +49,7 @@ Una línea por elemento. Los campos se separan con espacios o tabulaciones.
 | --- | --- |
 | `R<id> a b ohmios` | Resistencia de `ohmios` Ω entre los nodos `a` y `b`. |
 | `I<id> desde hacia amperios` | Fuente de corriente que lleva `amperios` A del nodo `desde` al nodo `hacia`. |
+| `V<id> positivo negativo voltios ohmios_serie` | Fuente de tensión con una resistencia en serie (sección 2.4). |
 | `.malla filas columnas [separacion_m]` | Opcional. Declara que los nodos forman una cuadrícula (para el mapa de calor) y, si se da, la distancia entre nodos vecinos en metros. |
 | `# texto` | Comentario, en línea propia o al final de una línea. |
 | línea vacía | Se ignora. |
@@ -70,15 +71,38 @@ La fuga de corriente al terreno se escribe como resistencias hacia el nodo 0. So
 
 Con `.malla F C`, el nodo `k` ocupa la fila `(k-1) // C` y la columna `(k-1) % C`, con la fila 0 arriba. `F × C` debe ser igual al número de nodos. Si la netlist no la incluye, la conversión a grilla necesita que se indiquen las dimensiones aparte.
 
+### 2.4 Fuente de tensión con resistencia en serie
+
+`V1 5 0 5 220` es la fuente de falla del montaje físico: 5 V con 220 Ω en serie, borne + en el nodo 5 y borne − en tierra. El análisis nodal no admite fuentes de tensión ideales, así que la Capa 3 usa su **equivalente Norton**:
+
+- una conductancia `1/220 S` entre los dos bornes (suma a la diagonal del nodo 5), y
+- una fuente de corriente de `5/220 A ≈ 22.73 mA` que entra por el borne +.
+
+La resistencia en serie debe ser positiva y cuenta como camino resistivo a tierra. Con los parámetros unificados del Sprint 2 (enlaces de 1 kΩ, fugas de 10 kΩ), la malla 3×3 se escribe así (es lo que produce `generar_malla_unificada(3, 3, 4)` y lo que guarda `datos/malla_3x3.json`):
+
+```text
+.malla 3 3
+R1 1 2 1000
+...
+R12 6 9 1000
+R13 1 0 10000
+...
+R21 9 0 10000
+V1 5 0 5 220
+```
+
+La API devuelve todo en 0-based: el nodo 5 de la netlist es el nodo **4** de la interfaz.
+
 ## 3. Reglas de error
 
-Toda netlist inválida produce un `ErrorNetlist` con un mensaje en español y, cuando aplica, el número de línea. Se propone que la Capa 2 lo traduzca a una respuesta HTTP 422 con ese mensaje.
+Toda netlist inválida produce un `ErrorNetlist` con un mensaje en español y, cuando aplica, el número de línea. La Capa 2 lo traduce a una respuesta HTTP 422 con ese mensaje y el campo `linea`.
 
 | Situación | Ejemplo | Mensaje (resumen) |
 | --- | --- | --- |
-| Elemento desconocido | `C1 1 0 5` | Componente desconocido; se esperaba R o I |
+| Elemento desconocido | `C1 1 0 5` | Componente desconocido; se esperaba R, I o V |
 | Sin identificador | `R 1 0 10` | Necesita un identificador |
-| Número de campos incorrecto | `R1 1 0` | Debe tener 3 campos después del nombre |
+| Número de campos incorrecto | `R1 1 0`, `V1 5 0 5` | R e I: 3 campos después del nombre; V: 4 campos |
+| Fuente de tensión sin resistencia en serie | `V1 5 0 5 0` | La resistencia en serie debe ser positiva |
 | Nodo no entero o negativo | `R1 a 0 10`, `R1 -1 0 10` | No es un entero / es negativo |
 | Valor no numérico o no finito | `R1 1 0 diez`, `R1 1 0 inf` | No es un número / no es finito |
 | Resistencia ≤ 0 | `R1 1 0 0` | Debe ser positiva |

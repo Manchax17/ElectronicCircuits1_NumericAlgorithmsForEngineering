@@ -1,5 +1,6 @@
 """Capa 4: métodos iterativos y tipos compartidos."""
 
+from .analizador import generar_conclusion, trabajo_equivalente
 from .gauss_seidel import gauss_seidel
 from .jacobi import jacobi
 from .sor import sor
@@ -10,6 +11,8 @@ __all__ = [
     "MatrizDispersa",
     "ResultadoSolucion",
     "gauss_seidel",
+    "generar_conclusion",
+    "trabajo_equivalente",
     "jacobi",
     "sor",
     "ssor",

@@ -6,10 +6,26 @@ from .conversion_resultados import (
     potenciales_a_grilla,
     potenciales_por_nodo,
 )
-from .generador_mallas import generar_malla
+from .estructura import (
+    a_indice,
+    describir_netlist,
+    ecuaciones_nodales,
+    huella_netlist,
+    nodo_de_falla,
+)
+from .generador_mallas import (
+    FUENTE_V,
+    R_ENLACE_OHM,
+    R_FUGA_OHM,
+    R_SERIE_OHM,
+    TAMANO_MAXIMO,
+    generar_malla,
+    generar_malla_unificada,
+)
 from .netlist_reader import (
     ErrorNetlist,
     FuenteCorriente,
+    FuenteTension,
     GeometriaMalla,
     Netlist,
     Resistencia,
@@ -17,13 +33,25 @@ from .netlist_reader import (
 )
 
 __all__ = [
+    "FUENTE_V",
+    "R_ENLACE_OHM",
+    "R_FUGA_OHM",
+    "R_SERIE_OHM",
+    "TAMANO_MAXIMO",
     "ErrorNetlist",
     "FuenteCorriente",
+    "FuenteTension",
     "GeometriaMalla",
     "Netlist",
     "Resistencia",
+    "a_indice",
     "construir_sistema",
+    "describir_netlist",
+    "ecuaciones_nodales",
     "generar_malla",
+    "generar_malla_unificada",
+    "huella_netlist",
+    "nodo_de_falla",
     "grilla_a_potenciales",
     "leer_netlist",
     "potenciales_a_grilla",

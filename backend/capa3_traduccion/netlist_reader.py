@@ -58,6 +58,30 @@ class FuenteCorriente:
 
 
 @dataclass(frozen=True)
+class FuenteTension:
+    """Fuente de ``voltios`` V con una resistencia ``ohmios_serie`` en serie.
+
+    ``positivo`` es el borne +, ``negativo`` el borne −. Para el análisis nodal
+    se usa su equivalente Norton: una resistencia ``ohmios_serie`` entre los
+    dos nodos y una fuente de corriente ``voltios / ohmios_serie`` que entra
+    por el borne +. ``V1 5 0 5 220`` es la fuente de falla de 5 V con 220 Ω
+    del montaje, conectada al nodo 5.
+    """
+
+    nombre: str
+    positivo: int
+    negativo: int
+    voltios: float
+    ohmios_serie: float
+    linea: int
+
+    @property
+    def amperios_norton(self) -> float:
+        """Corriente de cortocircuito del equivalente Norton (A)."""
+        return self.voltios / self.ohmios_serie
+
+
+@dataclass(frozen=True)
 class GeometriaMalla:
     """Disposición rectangular opcional declarada con ``.malla``.
 
@@ -78,6 +102,7 @@ class Netlist:
     resistencias: list[Resistencia] = field(default_factory=list)
     fuentes: list[FuenteCorriente] = field(default_factory=list)
     geometria: GeometriaMalla | None = None
+    fuentes_tension: list[FuenteTension] = field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -90,7 +115,8 @@ def leer_netlist(texto: str) -> Netlist:
 
     Reglas (detalladas en ``docs/formato_netlist.md``):
 
-    - Una línea por componente: ``R<id> a b ohmios`` o ``I<id> desde hacia amperios``.
+    - Una línea por componente: ``R<id> a b ohmios``, ``I<id> desde hacia amperios``
+      o ``V<id> positivo negativo voltios ohmios_serie``.
     - ``#`` inicia un comentario (línea completa o al final de la línea).
     - El nodo ``0`` es la tierra profunda; los demás nodos van de 1 a N sin huecos.
     - Directiva opcional ``.malla filas columnas [separacion_m]``.
@@ -107,6 +133,7 @@ def leer_netlist(texto: str) -> Netlist:
 
     resistencias: list[Resistencia] = []
     fuentes: list[FuenteCorriente] = []
+    fuentes_tension: list[FuenteTension] = []
     geometria: GeometriaMalla | None = None
     nombres_vistos: dict[str, int] = {}
 
@@ -125,14 +152,21 @@ def leer_netlist(texto: str) -> Netlist:
             continue
 
         tipo = cabeza[0].upper()
-        if tipo not in ("R", "I"):
+        if tipo not in ("R", "I", "V"):
             raise ErrorNetlist(
-                f"Componente '{cabeza}' desconocido; se esperaba R (resistencia) o I (fuente de corriente).",
+                f"Componente '{cabeza}' desconocido; se esperaba R (resistencia), "
+                "I (fuente de corriente) o V (fuente de tensión con resistencia en serie).",
                 numero,
             )
         if len(cabeza) == 1:
             raise ErrorNetlist(f"El componente '{cabeza}' necesita un identificador, por ejemplo {tipo}1.", numero)
-        if len(campos) != 4:
+        if tipo == "V" and len(campos) != 5:
+            raise ErrorNetlist(
+                f"'{cabeza}' debe tener 4 campos después del nombre "
+                f"(nodo +, nodo −, voltios, ohmios en serie); tiene {len(campos) - 1}.",
+                numero,
+            )
+        if tipo != "V" and len(campos) != 4:
             raise ErrorNetlist(
                 f"'{cabeza}' debe tener 3 campos después del nombre (nodo, nodo, valor); tiene {len(campos) - 1}.",
                 numero,
@@ -156,21 +190,34 @@ def leer_netlist(texto: str) -> Netlist:
             if valor <= 0:
                 raise ErrorNetlist(f"La resistencia '{cabeza}' debe ser positiva (valor: {valor}).", numero)
             resistencias.append(Resistencia(cabeza, nodo_1, nodo_2, valor, numero))
+        elif tipo == "V":
+            ohmios_serie = _leer_numero(campos[4], numero)
+            if ohmios_serie <= 0:
+                raise ErrorNetlist(
+                    f"La resistencia en serie de '{cabeza}' debe ser positiva (valor: {ohmios_serie}); "
+                    "una fuente de tensión ideal no se puede escribir en forma nodal.",
+                    numero,
+                )
+            fuentes_tension.append(FuenteTension(cabeza, nodo_1, nodo_2, valor, ohmios_serie, numero))
         else:
             fuentes.append(FuenteCorriente(cabeza, nodo_1, nodo_2, valor, numero))
 
     if not resistencias:
         raise ErrorNetlist("La netlist no contiene resistencias.")
 
-    num_nodos = _validar_numeracion(resistencias, fuentes)
-    _validar_camino_a_tierra(num_nodos, resistencias)
+    # La resistencia en serie de cada fuente de tensión también es un camino resistivo.
+    caminos = resistencias + [
+        Resistencia(v.nombre, v.positivo, v.negativo, v.ohmios_serie, v.linea) for v in fuentes_tension
+    ]
+    num_nodos = _validar_numeracion(caminos, fuentes)
+    _validar_camino_a_tierra(num_nodos, caminos)
     if geometria is not None and geometria.filas * geometria.columnas != num_nodos:
         raise ErrorNetlist(
             f".malla declara {geometria.filas}x{geometria.columnas} = "
             f"{geometria.filas * geometria.columnas} nodos, pero la netlist tiene {num_nodos}."
         )
 
-    return Netlist(num_nodos, resistencias, fuentes, geometria)
+    return Netlist(num_nodos, resistencias, fuentes, geometria, fuentes_tension)
 
 
 # --------------------------------------------------------------------------- #
