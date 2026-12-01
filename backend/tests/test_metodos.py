@@ -1,33 +1,42 @@
-"""Pruebas de Jacobi y Gauss-Seidel sobre la malla de referencia."""
+"""Pruebas de los métodos iterativos sobre la malla de referencia."""
 
 import json
 from pathlib import Path
 
 import pytest
 
-from capa4_metodos import MatrizDispersa, gauss_seidel, jacobi
+from capa4_metodos import MatrizDispersa, gauss_seidel, jacobi, sor, ssor
 
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "malla_3x3.json"
 TOLERANCIA = 1e-8
 MAX_ITERACIONES = 10000
+METODOS = (jacobi, gauss_seidel, sor, ssor)
 
 
 def cargar_datos() -> tuple[MatrizDispersa, list[float]]:
     """Carga la matriz y la solución de referencia del fixture 3x3."""
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-    matriz = MatrizDispersa(**fixture["matriz"])
-    return matriz, fixture["solucion_referencia"]
+    return MatrizDispersa(**fixture["matriz"]), fixture["solucion_referencia"]
 
 
 @pytest.mark.parametrize(
-    ("metodo", "iteraciones_esperadas"),
-    ((jacobi, 435), (gauss_seidel, 219)),
+    ("metodo", "omega", "iteraciones_esperadas"),
+    (
+        (jacobi, 1.0, 435),
+        (gauss_seidel, 1.0, 219),
+        (sor, 1.6, 38),
+        (sor, 1.0, 219),
+        (ssor, 1.0, 139),
+        (ssor, 1.4, 110),
+    ),
 )
-def test_convergencia_iteraciones_y_metricas(metodo, iteraciones_esperadas) -> None:
+def test_convergencia_y_conteo_de_iteraciones(
+    metodo, omega: float, iteraciones_esperadas: int
+) -> None:
     matriz, referencia = cargar_datos()
 
-    resultado = metodo(matriz, TOLERANCIA, 1.0, MAX_ITERACIONES)
+    resultado = metodo(matriz, TOLERANCIA, omega, MAX_ITERACIONES)
 
     assert resultado.convergio
     assert resultado.iteraciones == iteraciones_esperadas
@@ -41,7 +50,7 @@ def test_convergencia_iteraciones_y_metricas(metodo, iteraciones_esperadas) -> N
     assert all(valor >= 0 for valor in resultado.historial)
 
 
-@pytest.mark.parametrize("metodo", (jacobi, gauss_seidel))
+@pytest.mark.parametrize("metodo", METODOS)
 def test_agotar_maximo_devuelve_no_convergencia(metodo) -> None:
     matriz, _ = cargar_datos()
 
@@ -51,8 +60,8 @@ def test_agotar_maximo_devuelve_no_convergencia(metodo) -> None:
     assert resultado.iteraciones == 5
 
 
-@pytest.mark.parametrize("metodo", (jacobi, gauss_seidel))
-def test_omega_se_ignora(metodo) -> None:
+@pytest.mark.parametrize("metodo", METODOS[:2])
+def test_omega_se_ignora_en_jacobi_y_gauss_seidel(metodo) -> None:
     matriz, _ = cargar_datos()
 
     con_omega_uno = metodo(matriz, TOLERANCIA, 1.0, MAX_ITERACIONES)
@@ -61,7 +70,7 @@ def test_omega_se_ignora(metodo) -> None:
     assert con_omega_medio.iteraciones == con_omega_uno.iteraciones
 
 
-@pytest.mark.parametrize("metodo", (jacobi, gauss_seidel))
+@pytest.mark.parametrize("metodo", METODOS)
 def test_acepta_vecinos_como_tuplas(metodo) -> None:
     matriz, referencia = cargar_datos()
     matriz.vecinos = [tuple(tuple(par) for par in fila) for fila in matriz.vecinos]
@@ -75,7 +84,7 @@ def test_acepta_vecinos_como_tuplas(metodo) -> None:
     ) < 1e-6
 
 
-@pytest.mark.parametrize("metodo", (jacobi, gauss_seidel))
+@pytest.mark.parametrize("metodo", METODOS)
 def test_diagonal_cero_lanza_value_error(metodo) -> None:
     matriz, _ = cargar_datos()
     matriz.diagonal[0] = 0.0
@@ -84,7 +93,7 @@ def test_diagonal_cero_lanza_value_error(metodo) -> None:
         metodo(matriz, TOLERANCIA, 1.0, MAX_ITERACIONES)
 
 
-@pytest.mark.parametrize("metodo", (jacobi, gauss_seidel))
+@pytest.mark.parametrize("metodo", METODOS)
 def test_tolerancia_cero_lanza_value_error(metodo) -> None:
     matriz, _ = cargar_datos()
 
@@ -92,9 +101,18 @@ def test_tolerancia_cero_lanza_value_error(metodo) -> None:
         metodo(matriz, 0.0, 1.0, MAX_ITERACIONES)
 
 
-@pytest.mark.parametrize("metodo", (jacobi, gauss_seidel))
+@pytest.mark.parametrize("metodo", METODOS)
 def test_max_iteraciones_cero_lanza_value_error(metodo) -> None:
     matriz, _ = cargar_datos()
 
     with pytest.raises(ValueError, match="max_iteraciones"):
         metodo(matriz, TOLERANCIA, 1.0, 0)
+
+
+@pytest.mark.parametrize("metodo", (sor, ssor))
+@pytest.mark.parametrize("omega", (0.0, 2.0, -1.0, 2.5))
+def test_omega_fuera_de_rango_lanza_value_error(metodo, omega: float) -> None:
+    matriz, _ = cargar_datos()
+
+    with pytest.raises(ValueError, match="omega"):
+        metodo(matriz, TOLERANCIA, omega, MAX_ITERACIONES)
