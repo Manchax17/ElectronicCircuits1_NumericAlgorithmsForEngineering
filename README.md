@@ -5,21 +5,18 @@ Aplicación para el análisis de circuitos electrónicos mediante métodos numé
 > **Nota de migración**
 > Este repositorio fue migrado de Spring Boot (Java) a Python/FastAPI. El código Java original se conservó en `_legacy_java/` y se retiró del árbol de trabajo en el commit `8e50ea7`; permanece disponible en el historial de Git como referencia histórica.
 
-## Estado actual — Sprint 1
+## Estado actual — Sprint 2
 
 | Elemento | Estado |
 | --- | --- |
-| Estructura del repositorio (`backend/`, `frontend/`, `docs/`) | ✅ Creada |
-| Backend mínimo con `GET /health` | ✅ Operativo |
-| Capa 3: lectura de netlist, construcción dispersa de `G·V = b`, conversión de resultados y generador de mallas | ✅ Implementada y probada |
-| Capa 4: tipos compartidos, firmas y pruebas de contrato | ✅ Definidos |
-| Capa 4: Jacobi, Gauss-Seidel, SOR y SSOR | ⛔ Pendiente (Sprint 2) |
-| Capa 2: validaciones, contrato de API y orquestación | ⛔ Pendiente (stub) |
-| Capa 5: exportación CSV/TXT y comparación | ⛔ Pendiente (stub) |
-| Frontend: base Vite + React | ✅ Arranca en modo placeholder |
-| Frontend: vistas y componentes | ⛔ Pendientes (Sprint 1) |
-| Documentación y mockups | ✅ Disponibles en `docs/` |
-| Pruebas de desacoplamiento y de capas 3–4 | ✅ 36 pruebas pasan |
+| Capa 1: vistas Contexto, Inicio y Simulación (mapa de calor, visor de netlist, comparación, paso a paso, CSV) | ✅ Conectadas a la API real |
+| Capa 2: `POST /malla`, `/netlist`, `/simular`, `/comparar`, `/exportar`, validaciones 422 y Modo Demo 50×50 | ✅ Implementada |
+| Capa 3: netlist (incluida la fuente `V` con R en serie), sistema disperso, estructura 0-based y ecuaciones nodales | ✅ Implementada |
+| Capa 4: Jacobi, Gauss-Seidel, SOR, SSOR y conclusión automática | ✅ Python puro |
+| Capa 5: semáforo, exportación CSV y series logarítmicas | ✅ Implementada |
+| Datos: `datos/malla_3x3.json` (1 kΩ, 10 kΩ, 5 V + 220 Ω) y `datos/demo_50x50.json` | ✅ Generados con `datos/generador.py` |
+| Montaje físico y `datos/mediciones_montaje_v1.csv` | ⛔ Pendiente (D6–D7) |
+| Pruebas | ✅ 134 pruebas pasan |
 
 ## Stack
 
@@ -28,76 +25,48 @@ Aplicación para el análisis de circuitos electrónicos mediante métodos numé
 | Backend / API | Python 3.11+, FastAPI, Uvicorn |
 | Validación de datos | Pydantic v2 |
 | Álgebra numérica | NumPy |
-| Frontend | React 18, Vite 5 |
-| Gráficas (previsto) | Chart.js |
+| Frontend | React 18 + TypeScript, Vite 5 |
+| Gráficas | Chart.js (convergencia), SVG (mapa de calor) |
 | Pruebas | pytest |
 
 ## Estructura
 
 ```text
 ElectronicCircuits1_NumericAlgorithmsForEngineering/
-├── .gitignore
-├── README.md
 ├── backend/
-│   ├── main.py                     # FastAPI mínima: GET /health
-│   ├── requirements.txt
-│   ├── requirements-dev.txt
-│   ├── capa2_control/
-│   │   ├── __init__.py
-│   │   └── controlador.py          # Stub: firmas y # TODO
-│   ├── capa3_traduccion/
-│   │   ├── __init__.py
-│   │   ├── netlist_reader.py       # Lectura y validación de netlist
-│   │   ├── constructor_sistema.py  # Estampado nodal → sistema disperso
-│   │   ├── conversion_resultados.py# Vector solución → tabla / grilla
-│   │   └── generador_mallas.py     # Netlists sintéticas de malla
-│   ├── capa4_metodos/
-│   │   ├── __init__.py
-│   │   ├── tipos.py                # MatrizDispersa, ResultadoSolucion
-│   │   ├── jacobi.py               # Firma + TODO Sprint 2
-│   │   ├── gauss_seidel.py         # Firma + TODO Sprint 2
-│   │   ├── sor.py                  # Firma + TODO Sprint 2
-│   │   └── ssor.py                 # Firma + TODO Sprint 2
-│   ├── capa5_servicios/
-│   │   ├── __init__.py
-│   │   └── exportador.py           # Stub CSV/TXT
+│   ├── main.py                     # FastAPI: rutas de la Capa 2 y errores 422
+│   ├── capa2_control/              # validadores, controlador (orquestación), rutas, demo
+│   ├── capa3_traduccion/           # netlist_reader, constructor_sistema, estructura,
+│   │                               # conversion_resultados, generador_mallas
+│   ├── capa4_metodos/              # jacobi, gauss_seidel, sor, ssor, analizador, tipos
+│   ├── capa5_servicios/            # semaforo, exportador (CSV), series
 │   └── tests/
-│       ├── fixtures/malla_3x3.json
-│       ├── referencia.py
-│       ├── test_capa3_traduccion.py
-│       ├── test_contrato_disperso.py
-│       ├── test_desacoplamiento.py
-│       ├── test_firmas_capa4.py
-│       └── test_fixture_3x3.py
-├── frontend/
-│   ├── package.json                # Vite + React + Chart.js
-│   ├── package-lock.json
-│   ├── vite.config.js
-│   ├── index.html
-│   └── src/
-│       ├── main.jsx
-│       ├── App.jsx                 # Placeholder del Sprint 1
-│       ├── index.css
-│       ├── components/             # Vacía
-│       ├── services/               # Vacía
-│       └── views/                  # Landing, Simulacion, Comparacion,
-│                                   # CasosReales y Validacion (vacías)
+├── datos/
+│   ├── generador.py                # Escribe malla_3x3.json y demo_50x50.json
+│   ├── malla_3x3.json              # Malla del montaje, índices 0–8
+│   └── demo_50x50.json             # Resultados precalculados del Modo Demo
+├── frontend/src/
+│   ├── App.tsx                     # Navegación (#/contexto, #/, #/simulacion)
+│   ├── services/api.ts             # Cliente HTTP de la Capa 2
+│   ├── components/                 # PanelControl, MapaCalor, VisorNetlist,
+│   │                               # GraficaConvergencia, PasoAPaso, …
+│   └── views/                      # Contexto, Inicio, Simulacion, Comparacion
 └── docs/
-    ├── modelo_matematico.md        # Teoría G·V = b
-    ├── formato_netlist.md          # Sintaxis y reglas de error
-    ├── contrato_api.md             # Formato disperso y contrato de API
-    └── mockups/                    # Mockups HTML, capturas y guía visual
+    ├── modelo_matematico.md
+    ├── formato_netlist.md
+    ├── contrato_api.md             # Formato disperso y endpoints
+    └── mockups/                    # Diseños del Sprint 2
 ```
 
 ## Las 5 capas
 
 | Capa | Directorio | Responsable | Estado |
 | --- | --- | --- | --- |
-| 1. Presentación | `frontend/` | Diseñador UI | Placeholder; solo debe consumir HTTP de la Capa 2 |
-| 2. Control | `backend/capa2_control/` | Líder / responsable Capa 2 | Stub; validaciones y orquestación pendientes |
-| 3. Traducción | `backend/capa3_traduccion/` | Especialista de datos | Implementada en Sprint 1 |
-| 4. Métodos | `backend/capa4_metodos/` | Ingeniero numérico | Contratos y firmas listos; algoritmos pendientes |
-| 5. Servicios | `backend/capa5_servicios/` | Datos y servicios | Stub; exportación pendiente |
+| 1. Presentación | `frontend/` | Diseñador UI | Vistas conectadas; solo consume HTTP de la Capa 2 |
+| 2. Control | `backend/capa2_control/` | Líder / responsable Capa 2 | Validaciones 422, orquestación y Modo Demo |
+| 3. Traducción | `backend/capa3_traduccion/` | Especialista de datos | Netlist → sistema disperso y estructura 0-based |
+| 4. Métodos | `backend/capa4_metodos/` | Ingeniero numérico | 4 métodos y conclusión, solo biblioteca estándar |
+| 5. Servicios | `backend/capa5_servicios/` | Datos y servicios | Semáforo, CSV y series de convergencia |
 
 ### Flujo de datos previsto
 
@@ -139,8 +108,8 @@ Reglas adicionales:
 | --- | --- |
 | [`docs/modelo_matematico.md`](docs/modelo_matematico.md) | Obtención de `G` desde KCL y la ley de Ohm, propiedades de la matriz y convergencia |
 | [`docs/formato_netlist.md`](docs/formato_netlist.md) | Sintaxis de netlist, componentes y reglas de error |
-| [`docs/contrato_api.md`](docs/contrato_api.md) | Formato interno disperso acordado entre las capas 3 y 4 |
-| [`docs/mockups/README.md`](docs/mockups/README.md) | Índice de mockups, mapa de calor y semáforo de riesgo |
+| [`docs/contrato_api.md`](docs/contrato_api.md) | Formato disperso entre las capas 3 y 4 y endpoints de la API |
+| [`docs/mockups/README.md`](docs/mockups/README.md) | Diseños del Sprint 2 y ajustes aplicados al implementarlos |
 
 ## Ejecución
 
@@ -166,8 +135,15 @@ npm install
 npm run dev
 ```
 
-- Aplicación: `http://localhost:5173`
-- Debe mostrar: **“Frontend en construcción — Sprint 1”**.
+- Aplicación: `http://localhost:5173` (con el backend corriendo en el puerto 8000).
+- Vite reenvía `/api/*` al backend, así que no hace falta configurar CORS. Para otra URL: `VITE_API_URL=http://… npm run dev`.
+- `npm run build` verifica los tipos (`tsc`) y genera `dist/`.
+
+### Datos
+
+```bash
+backend/.venv/bin/python datos/generador.py   # regenera malla_3x3.json y demo_50x50.json
+```
 
 ### Pruebas
 
@@ -178,7 +154,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Las pruebas cubren la Capa 3, los contratos de la Capa 4, el fixture 3×3 y las reglas de desacoplamiento.
+Cubren las capas 2 a 5, la API (incluidos los 422 y el Modo Demo en menos de 150 ms), los datos del Sprint 2 contra `numpy.linalg.solve` y las reglas de desacoplamiento.
 
 ## Ramas y flujo de trabajo
 
@@ -198,16 +174,13 @@ main                  # producción / entregas estables
 - `main` solo recibe versiones estables desde `develop`.
 - Commits atómicos en estilo Conventional Commits: `feat(capa4): ...`, `fix(capa2): ...`, `docs: ...`, `test: ...`, `chore: ...`, `refactor: ...`.
 
-## Próximos pasos por rol
+## Próximos pasos (Sprint 2, D6–D7)
 
 | Rol | Tarea | Archivo(s) |
 | --- | --- | --- |
-| Líder / Capa 2 | Validaciones, endpoints y orquestación | `capa2_control/controlador.py`, `main.py` |
-| Especialista de datos | Revisión y ampliación de netlists y conversiones | `capa3_traduccion/` |
-| Ingeniero numérico | Implementar Jacobi, Gauss-Seidel, SOR y SSOR | `capa4_metodos/*.py` |
-| Datos y servicios | Exportación CSV/TXT y comparación de resultados | `capa5_servicios/exportador.py` |
-| Diseñador UI | Construir las cinco vistas y el consumo HTTP | `frontend/src/views/`, `frontend/src/components/` |
-| QA / todos | Pruebas de integración y de contrato de API | `backend/tests/` |
+| L + D | Montaje físico 3×3 y medición de los 9 nodos | `datos/mediciones_montaje_v1.csv`, fotos en `docs/` |
+| L | Auditoría de commits (≥ 3 días por integrante) | `tests/test_arquitectura.py` |
+| Todos | QA final y demostración | — |
 
 ## Código legado
 
