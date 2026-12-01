@@ -36,6 +36,8 @@ def construir_sistema(netlist: str | Netlist) -> dict:
       Resistencias en paralelo entre el mismo par se acumulan.
     - Fuente ``I`` de ``desde`` a ``hacia`` con valor ``A``:
       ``b_hacia += A`` y ``b_desde -= A`` (se omite el término de tierra).
+    - Fuente ``V`` de ``E`` voltios con ``Rs`` en serie: equivalente Norton,
+      conductancia ``1/Rs`` entre sus bornes y corriente ``E/Rs`` hacia el +.
 
     Raises:
         ErrorNetlist: si el texto no es una netlist válida.
@@ -48,22 +50,32 @@ def construir_sistema(netlist: str | Netlist) -> dict:
     acoples: list[dict[int, float]] = [{} for _ in range(n)]
     b = [0.0] * n
 
-    for r in netlist.resistencias:
-        g = 1.0 / r.ohmios
-        if r.a != NODO_TIERRA:
-            diagonal[r.a - 1] += g
-        if r.b != NODO_TIERRA:
-            diagonal[r.b - 1] += g
-        if r.a != NODO_TIERRA and r.b != NODO_TIERRA:
-            i, j = r.a - 1, r.b - 1
+    def estampar_conductancia(a: int, c: int, g: float) -> None:
+        if a != NODO_TIERRA:
+            diagonal[a - 1] += g
+        if c != NODO_TIERRA:
+            diagonal[c - 1] += g
+        if a != NODO_TIERRA and c != NODO_TIERRA:
+            i, j = a - 1, c - 1
             acoples[i][j] = acoples[i].get(j, 0.0) - g
             acoples[j][i] = acoples[j].get(i, 0.0) - g
 
+    def inyectar(desde: int, hacia: int, amperios: float) -> None:
+        if hacia != NODO_TIERRA:
+            b[hacia - 1] += amperios
+        if desde != NODO_TIERRA:
+            b[desde - 1] -= amperios
+
+    for r in netlist.resistencias:
+        estampar_conductancia(r.a, r.b, 1.0 / r.ohmios)
+
     for fuente in netlist.fuentes:
-        if fuente.hacia != NODO_TIERRA:
-            b[fuente.hacia - 1] += fuente.amperios
-        if fuente.desde != NODO_TIERRA:
-            b[fuente.desde - 1] -= fuente.amperios
+        inyectar(fuente.desde, fuente.hacia, fuente.amperios)
+
+    # Fuente de tensión con R en serie → equivalente Norton.
+    for v in netlist.fuentes_tension:
+        estampar_conductancia(v.positivo, v.negativo, 1.0 / v.ohmios_serie)
+        inyectar(v.negativo, v.positivo, v.amperios_norton)
 
     vecinos = [[[j, valor] for j, valor in sorted(fila.items())] for fila in acoples]
 
