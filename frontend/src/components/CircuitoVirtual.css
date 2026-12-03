@@ -41,7 +41,10 @@
   padding: .3rem .5rem;
   color: #d6e7ae;
   background: #1b2926;
+  border: 1px solid #64716b;
+  border-radius: 4px;
   font-family: monospace;
+  text-align: left;
 }
 
 .circuito__bornes {
@@ -66,9 +69,9 @@
   max-height: 70vh;
   overflow: auto;
   margin-top: .75rem;
-  border: 4px solid #5b4333;
+  border: 4px solid #8b999b;
   border-radius: 12px;
-  background: #513a29;
+  background: #ffffff;
 }
 
 .circuito__scroll svg {
@@ -78,11 +81,28 @@
 }
 
 .circuito__valor,
+.circuito__fuente,
 .circuito__terminal {
   paint-order: stroke;
-  stroke: #f4deb3;
+  stroke: #ffffff;
   stroke-width: 3px;
   stroke-linejoin: round;
   fill: #211d18;
   font: bold 11px sans-serif;
+}
+
+.circuito__fuente { fill: #16605f; }
+.circuito [data-inspeccion] { cursor: pointer; }
+.circuito [data-inspeccion]:focus { outline: 2px solid #a33; }
+.circuito__detalle {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(250px, calc(100vw - 16px));
+  overflow-wrap: anywhere;
+  padding: .5rem .7rem;
+  border-radius: 5px;
+  background: #1b2926;
+  color: white;
+  font: 13px sans-serif;
+  pointer-events: none;
 }

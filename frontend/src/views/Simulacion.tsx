@@ -6,6 +6,7 @@ import {
   IconoDescarga,
   IconoReiniciar,
 } from '../components/Iconos'
+import CircuitoVirtual from '../components/CircuitoVirtual'
 import MapaCalor from '../components/MapaCalor'
 import PasoAPaso from '../components/PasoAPaso'
 import Spinner from '../components/Spinner'
@@ -30,6 +31,7 @@ export default function Simulacion({ solicitud, onNueva }: Props) {
   const [nodoHover, setNodoHover] = useState<number | null>(null)
   const [paso, setPaso] = useState(0)
   const [exportando, setExportando] = useState(false)
+  const [circuitoAbierto, setCircuitoAbierto] = useState(false)
   const { parametros, estructura } = solicitud
   const limite = Number(parametros.limite_v)
 
@@ -167,6 +169,13 @@ export default function Simulacion({ solicitud, onNueva }: Props) {
             </aside>
           </div>
         )}
+      </Tarjeta>
+
+      <Tarjeta titulo="Circuito virtual · potenciales por nodo">
+        <details onToggle={(evento) => setCircuitoAbierto(evento.currentTarget.open)}>
+          <summary>Ver circuito</summary>
+          {circuitoAbierto && <CircuitoVirtual estructura={estructura} potenciales={potencialesMostrados} />}
+        </details>
       </Tarjeta>
 
       <Tarjeta titulo="Análisis del Método Iterativo" icono={<IconoCalculadora />}>

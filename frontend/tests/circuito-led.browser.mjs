@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE)
+
+const estructura = { n: 3, filas: 1, columnas: 3, nodo_falla: 0, enlaces: [{ nombre: 'R1', a: 0, b: 1, ohmios: 1000 }], fugas: [], fuentes: [{ nombre: 'V1', tipo: 'V', nodo: 0, nodo_negativo: 1, voltios: 5, ohmios_serie: 220, amperios: 5 / 220 }, { nombre: 'I2', tipo: 'I', nodo: 2, nodo_negativo: null, voltios: null, ohmios_serie: null, amperios: 0.01 }], ecuaciones: [] }
+const inicial = [0, -2.5, 8]
+const final = [5, 1.5, -8]
+const resultado = { metodo: 'sor', iteraciones: 1, potenciales: final, trayectoria: [{ iteracion: 0, potenciales: inicial }, { iteracion: 1, potenciales: final }], veredicto: { color: '#f00', etiqueta: 'Peligro', mensaje: 'Atención' }, modo_demo: false }
+const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'error' })
+let browser
+try {
+  await server.listen()
+  browser = await chromium.launch({ headless: true })
+  const page = await browser.newPage()
+  page.setDefaultTimeout(5000)
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/comparar')) return route.fulfill({ status: 500, body: 'No disponible' })
+    const datos = path.endsWith('/parametros') ? { metodo: 'sor', omega: 1.6, tolerancia: 1e-8, max_iteraciones: 10000, limite_v: 4, mallas: [{ filas: 3, columnas: 3, etiqueta: '3×3' }] } : path.endsWith('/malla') ? { netlist: 'netlist original', estructura } : path.endsWith('/simular') ? resultado : estructura
+    await route.fulfill({ json: datos })
+  })
+  await page.goto(`http://127.0.0.1:${server.httpServer.address().port}`)
+  await page.getByText('Ver circuito', { exact: true }).click()
+  let svg = page.getByRole('group', { name: 'Circuito virtual de 3 nodos' })
+  await svg.waitFor()
+  assert.equal(await svg.locator('[data-led]').count(), 0, 'la vista inicial no contiene indicadores')
+  assert.equal(await svg.locator('pattern rect').getAttribute('fill'), '#ffffff', 'superficie blanca')
+  assert.equal(await svg.locator('[data-fuente]').count(), 3)
+  assert.doesNotMatch(await svg.textContent(), /1 kΩ/)
+  await svg.locator('[data-enlace="R1"] [role="button"]').focus()
+  assert.match(await page.getByRole('tooltip').textContent(), /1 kΩ/)
+  assert.doesNotMatch(await page.getByRole('tooltip').textContent(), /ΔV/)
+  await page.getByRole('button', { name: 'Iniciar Simulación' }).click()
+  await page.getByText('Paso a paso: Iteración 1').waitFor()
+  assert.equal(await page.locator('.circuito').count(), 0, 'tarjeta cerrada no monta el circuito')
+  await page.getByText('Ver circuito', { exact: true }).click()
+  svg = page.getByRole('group', { name: 'Circuito virtual de 3 nodos' })
+  await svg.waitFor()
+  const leds = svg.locator('[data-led]')
+  assert.equal(await leds.count(), 3)
+  assert.doesNotMatch(await leds.nth(0).textContent(), /5\.000 V/)
+  await leds.nth(0).focus()
+  assert.match(await page.getByRole('tooltip').textContent(), /\+5\.000 V/)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.getByRole('tooltip').count(), 0)
+  await page.keyboard.press('Enter')
+  assert.equal(await page.getByRole('tooltip').count(), 1, 'Enter reabre el detalle después de Escape')
+  assert.match(await page.getByRole('tooltip').textContent(), /\+5\.000 V/)
+  const fuente = page.getByRole('group', { name: 'Fuente V1' })
+  assert.doesNotMatch(await fuente.textContent(), /nominal|calculado/)
+  await fuente.getByRole('button', { name: 'Inspeccionar fuente V1' }).focus()
+  assert.match(await page.getByRole('tooltip').textContent(), /nominal.*ΔV.*calculado/)
+  await svg.locator('[data-enlace="R1"] [role="button"]').focus()
+  assert.match(await page.getByRole('tooltip').textContent(), /V\(0\).*V\(1\).*\+3\.500 V/)
+  const intensidad = async i => Number(await leds.nth(i).getAttribute('data-intensidad'))
+  assert.equal(await intensidad(0), 1)
+  assert.equal(await intensidad(1), .3)
+  assert.equal(await intensidad(2), 1)
+  await page.getByLabel('Iteración mostrada').fill('0')
+  await leds.nth(1).focus()
+  assert.match(await page.getByRole('tooltip').textContent(), /-2\.500 V/)
+  await svg.locator('[data-enlace="R1"] [role="button"]').focus()
+  assert.match(await page.getByRole('tooltip').textContent(), /\+2\.500 V/)
+  assert.equal(await intensidad(0), 0)
+  assert.equal(await intensidad(1), .5, 'intensidad sigue el paso mostrado')
+  assert.equal(await intensidad(2), 1, 'saturación por encima de 5 V')
+  assert.equal(await leds.locator('line, path').count(), 0, 'indicadores sin conexiones eléctricas')
+  assert.match(await page.locator('.circuito__leyenda').last().textContent(), /GND/)
+  assert.match(await page.locator('.circuito__leyenda').last().textContent(), /riesgo/i)
+  await page.getByText('Ver circuito', { exact: true }).click()
+  await page.waitForFunction(() => !document.querySelector('.circuito'))
+  console.log('PASS: superficie, vista previa, LED, escala, signo, iteración y montaje diferido (1 prueba de navegador)')
+} finally {
+  await browser?.close()
+  await server.close()
+}
