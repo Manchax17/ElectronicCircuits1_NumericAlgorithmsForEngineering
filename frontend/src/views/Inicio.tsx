@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CircuitoVirtual from '../components/CircuitoVirtual'
 import { IconoAjustes, IconoDocumento, IconoMalla } from '../components/Iconos'
 import MapaCalor from '../components/MapaCalor'
 import PanelControl, { validarParametros } from '../components/PanelControl'
@@ -30,6 +31,7 @@ export default function Inicio({ estado, setEstado, servidor, errorConexion, onI
   const [cargando, setCargando] = useState<'generar' | 'cargar' | null>(null)
   const [errorNetlist, setErrorNetlist] = useState<ErrorCampo | null>(null)
   const [erroresServidor, setErroresServidor] = useState<Record<string, string>>({})
+  const [circuitoAbierto, setCircuitoAbierto] = useState(false)
 
   const { estructura, parametros } = estado
   const desactualizada = estructura !== null && estado.netlist !== estado.netlistCargada
@@ -179,6 +181,15 @@ export default function Inicio({ estado, setEstado, servidor, errorConexion, onI
             {cargando ? <Spinner texto="Cargando malla…" /> : <span>Genere o cargue una netlist para ver la malla.</span>}
           </div>
         )}
+      </Tarjeta>
+
+      <Tarjeta titulo="Circuito virtual" icono={<IconoMalla />}>
+        <details onToggle={(evento) => setCircuitoAbierto(evento.currentTarget.open)}>
+          <summary>Ver circuito</summary>
+          {circuitoAbierto && (estructura && !desactualizada
+            ? <CircuitoVirtual estructura={estructura} />
+            : <p>Cargue la netlist actual para ver el circuito.</p>)}
+        </details>
       </Tarjeta>
 
       <button className="boton boton--iniciar" onClick={onIniciar} disabled={!puedeIniciar}>

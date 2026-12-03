@@ -138,6 +138,10 @@ npm run dev
 - Aplicación: `http://localhost:5173` (con el backend corriendo en el puerto 8000).
 - Vite reenvía `/api/*` al backend, así que no hace falta configurar CORS. Para otra URL: `VITE_API_URL=http://… npm run dev`.
 - `npm run build` verifica los tipos (`tsc`) y genera `dist/`.
+- En Inicio, abra «Circuito virtual» → «Ver circuito». La vista usa la estructura cargada por la API, permite desplazarse y ajustar el zoom; al editar la netlist se oculta hasta volver a cargarla. Es una representación, no una medición. Las bandas indican dos cifras y multiplicador cuando representan exactamente el valor; no se presupone tolerancia.
+- Las marcas identifican los terminales de cada fuente; las tarjetas distinguen el valor nominal de ΔV calculado. La flecha de una fuente de corriente apunta desde el terminal «desde» al indicado por →. Pase el cursor, enfoque con Tab o toque una fuente, una resistencia o un LED para inspeccionar sus datos; Escape o un toque fuera cierra la lectura. Los enlaces muestran ΔV = V(a) − V(b), en el orden indicado y para la iteración seleccionada; antes de simular no hay potenciales calculados.
+- En Simulación, abra «Circuito virtual · potenciales por nodo» → «Ver circuito». Los LED rojos indican el voltaje calculado respecto a tierra (GND), visible al inspeccionarlos, y siguen la iteración seleccionada. Su brillo va de apagado a máximo entre 0 y 5 V de magnitud; por encima de 5 V solo cambia el valor numérico. Los LED son indicadores visuales: no alteran el circuito ni reemplazan el semáforo de riesgo.
+- Opcionalmente, el mantenedor puede configurar `VITE_TINKERCAD_3X3_URL=https://www.tinkercad.com/things/IDENTIFICADOR` antes de iniciar o compilar el frontend. Solo se muestra un enlace externo para la topología y valores canónicos de la 3×3 con falla en el nodo 4. Sin URL válida no aparece ningún enlace; la aplicación no crea ni publica proyectos.
 
 ### Datos
 
