@@ -106,6 +106,7 @@ Reglas adicionales:
 
 | Documento | Contenido |
 | --- | --- |
+| [`docs/esqueleto-sprint-3.md`](docs/esqueleto-sprint-3.md) | Acuerdo de colaboración para ecuaciones y futura traza SOR (sin activar) |
 | [`docs/modelo_matematico.md`](docs/modelo_matematico.md) | Obtención de `G` desde KCL y la ley de Ohm, propiedades de la matriz y convergencia |
 | [`docs/formato_netlist.md`](docs/formato_netlist.md) | Sintaxis de netlist, componentes y reglas de error |
 | [`docs/contrato_api.md`](docs/contrato_api.md) | Formato disperso entre las capas 3 y 4 y endpoints de la API |
