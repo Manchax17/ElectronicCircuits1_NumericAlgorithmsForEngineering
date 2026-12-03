@@ -138,6 +138,8 @@ npm run dev
 - Aplicación: `http://localhost:5173` (con el backend corriendo en el puerto 8000).
 - Vite reenvía `/api/*` al backend, así que no hace falta configurar CORS. Para otra URL: `VITE_API_URL=http://… npm run dev`.
 - `npm run build` verifica los tipos (`tsc`) y genera `dist/`.
+- En Inicio, abra «Circuito virtual» → «Ver circuito». La vista usa la estructura cargada por la API, permite desplazarse y ajustar el zoom; al editar la netlist se oculta hasta volver a cargarla. Es una representación, no una medición. Las bandas indican dos cifras y multiplicador cuando representan exactamente el valor; no se presupone tolerancia.
+- Opcionalmente, el mantenedor puede configurar `VITE_TINKERCAD_3X3_URL=https://www.tinkercad.com/things/IDENTIFICADOR` antes de iniciar o compilar el frontend. Solo se muestra un enlace externo para la topología y valores canónicos de la 3×3 con falla en el nodo 4. Sin URL válida no aparece ningún enlace; la aplicación no crea ni publica proyectos.
 
 ### Datos
 
