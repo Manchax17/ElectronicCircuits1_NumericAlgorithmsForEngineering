@@ -1,0 +1,17 @@
+{
+  "netlist": "R1 1 2 1000\nR2 1 0 1000\nR3 2 0 1000\nI1 0 1 0.001",
+  "omega": 1.2,
+  "max_iteraciones": 2,
+  "instantaneas_V": [[0.6, 0.36], [0.696, 0.3456]],
+  "paso_ejemplo": {
+    "iteracion": 1,
+    "nodo": 1,
+    "omega": 1.2,
+    "voltaje_antes_V": 0.0,
+    "voltaje_despues_V": 0.36,
+    "gauss_seidel_V": 0.3,
+    "diagonal_S": 0.002,
+    "b_A": 0.0,
+    "vecinos": [{"nodo": 0, "coeficiente_S": -0.001, "voltaje_usado_V": 0.6, "origen": "actual"}]
+  }
+}
