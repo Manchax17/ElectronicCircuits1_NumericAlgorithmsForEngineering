@@ -6,9 +6,11 @@ from pathlib import Path
 import pytest
 
 from capa4_metodos import MatrizDispersa, gauss_seidel, jacobi, sor, ssor
+from tests.referencia import resolver_referencia
 
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "malla_3x3.json"
+FIXTURE_FISICA_PATH = Path(__file__).parent / "fixtures" / "malla_3x3_fisica.json"
 TOLERANCIA = 1e-8
 MAX_ITERACIONES = 10000
 METODOS = (jacobi, gauss_seidel, sor, ssor)
@@ -18,6 +20,16 @@ def cargar_datos() -> tuple[MatrizDispersa, list[float]]:
     """Carga la matriz y la solución de referencia del fixture 3x3."""
     fixture = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     return MatrizDispersa(**fixture["matriz"]), fixture["solucion_referencia"]
+
+
+def cargar_datos_fisica() -> tuple[dict, MatrizDispersa, list[float]]:
+    """Carga la netlist, matriz y referencia de la malla fÃ­sica 3x3."""
+    fixture = json.loads(FIXTURE_FISICA_PATH.read_text(encoding="utf-8"))
+    return (
+        fixture,
+        MatrizDispersa(**fixture["matriz"]),
+        fixture["solucion_referencia"],
+    )
 
 
 @pytest.mark.parametrize(
@@ -48,6 +60,42 @@ def test_convergencia_y_conteo_de_iteraciones(
     assert resultado.tiempo_s >= 0
     assert len(resultado.historial) == resultado.iteraciones
     assert all(valor >= 0 for valor in resultado.historial)
+
+
+@pytest.mark.parametrize(
+    ("metodo", "omega", "iteraciones_esperadas"),
+    (
+        (jacobi, 1.0, 138),
+        (gauss_seidel, 1.0, 71),
+        (sor, 1.6, 40),
+        (ssor, 1.0, 46),
+        (ssor, 1.6, 50),
+    ),
+)
+def test_convergencia_y_conteo_malla_fisica(
+    metodo, omega: float, iteraciones_esperadas: int
+) -> None:
+    _, matriz, referencia = cargar_datos_fisica()
+
+    resultado = metodo(matriz, TOLERANCIA, omega, MAX_ITERACIONES)
+
+    assert resultado.convergio
+    assert resultado.iteraciones == iteraciones_esperadas
+    assert max(
+        abs(obtenido - esperado)
+        for obtenido, esperado in zip(resultado.potenciales, referencia)
+    ) < 1e-6
+    assert resultado.residual_max < 1e-6
+
+
+def test_referencia_malla_fisica_coincide_con_numpy() -> None:
+    fixture, _, referencia = cargar_datos_fisica()
+    calculada = resolver_referencia(fixture["matriz"])
+
+    assert max(
+        abs(obtenido - esperado)
+        for obtenido, esperado in zip(referencia, calculada)
+    ) < 1e-9
 
 
 @pytest.mark.parametrize("metodo", METODOS)
