@@ -1,23 +1,23 @@
-# Modelo matemático: \(G\,V = I\)
+# Modelo matemático: \(G\,V = b\)
 
-Documento de referencia teórica para la Capa 3 (traducción) y la Capa 4 (métodos numéricos). **No contiene implementación**; describe el problema que el sistema debe resolver.
+Documento de referencia teórica para las capas 3 (traducción), 4 (métodos numéricos) y 5 (servicios). Describe el problema que resuelve el sistema y los fundamentos de los equivalentes de Thévenin y Norton. Las funcionalidades marcadas como pendientes no están implementadas en el código actual.
 
 ## 1. Objetivo
 
 Dado un circuito resistivo lineal con fuentes independientes, se busca el vector de voltajes nodales \(V\) que satisface el sistema lineal
 
 \[
-G\,V = I,
+G\,V = b,
 \]
 
 donde:
 
 - \(G \in \mathbb{R}^{n \times n}\) es la **matriz de conductancias** (admitancias) del circuito.
 - \(V \in \mathbb{R}^{n}\) es el vector de **voltajes nodales** respecto al nodo de referencia.
-- \(I \in \mathbb{R}^{n}\) es el vector de **corrientes independientes** inyectadas en cada nodo.
+- \(b \in \mathbb{R}^{n}\) es el vector de **corrientes independientes** inyectadas en cada nodo. En el código se llama `b`; en la teoría también se denota \(I\).
 - \(n\) es el número de nodos desconocidos (todos menos el nodo de referencia/tierra).
 
-Este sistema es la base del **análisis nodal modificado** en su versión resistiva y es el punto de entrada de los métodos iterativos de la Capa 4.
+Este sistema es la base del **análisis nodal** en su versión resistiva y es el punto de entrada de los métodos iterativos de la Capa 4.
 
 ## 2. Notación
 
@@ -28,9 +28,9 @@ Este sistema es la base del **análisis nodal modificado** en su versión resist
 | \(G_{ab} = 1/R_{ab}\) | Conductancia de la rama \(a\)-\(b\) | S |
 | \(I_s\) | Corriente de una fuente independiente | A |
 | \(G\) | Matriz de conductancias nodales | S |
-| \(I\) | Vector de corrientes nodales | A |
+| \(b\) | Vector de corrientes nodales | A |
 
-Convención de signos: las corrientes que **salen** de un nodo se consideran positivas en la ecuación de Kirchhoff; una fuente que **inyecta** corriente hacia el nodo contribuye con signo positivo en \(I\).
+Convención de signos: las corrientes que **salen** de un nodo se consideran positivas en la ecuación de Kirchhoff; una fuente que **inyecta** corriente hacia el nodo contribuye con signo positivo en \(b\).
 
 ## 3. Leyes fundamentales
 
@@ -52,7 +52,7 @@ I_{a \to b} = \frac{V_a - V_b}{R_{ab}} = G_{ab}\,(V_a - V_b).
 
 Sustituyendo en KCL y agrupando por voltajes se obtiene una ecuación lineal por nodo.
 
-## 4. Construcción de \(G\) e \(I\) (estampado nodal)
+## 4. Análisis nodal y construcción de \(G\) y \(b\)
 
 Para cada resistencia \(R_{ab}\) conectada entre los nodos \(a\) y \(b\), con \(g = 1/R_{ab}\):
 
@@ -65,14 +65,16 @@ G_{ba} \mathrel{-}= g.
 
 Para cada fuente de corriente independiente \(I_s\):
 
-- Si la fuente **inyecta** corriente en el nodo \(a\): \(I_a \mathrel{+}= I_s\).
-- Si la fuente **extrae** corriente del nodo \(a\): \(I_a \mathrel{-}= I_s\).
+- si la fuente **inyecta** corriente en el nodo \(a\): \(b_a \mathrel{+}= I_s\);
+- si la fuente **extrae** corriente del nodo \(a\): \(b_a \mathrel{-}= I_s\).
 
 Las resistencias conectadas al nodo de referencia (tierra) solo aportan a su diagonal: \(G_{aa} \mathrel{+}= 1/R_{a0}\).
 
 ### 4.1 Nodo de referencia
 
-El sistema \(G V = I\) solo tiene solución única si se fija una referencia de potencial. Se elige un nodo de tierra con \(V_0 = 0\) y se **elimina su fila y columna** de \(G\) (o se impone la condición directamente). Sin esta referencia, \(G\) es singular porque sumar una constante a todos los voltajes deja las corrientes invariantes.
+El sistema \(G V = b\) solo tiene solución única si se fija una referencia de potencial. Se elige un nodo de tierra con \(V_0 = 0\) y se **elimina su fila y columna** de \(G\) (o se impone la condición directamente). Sin esta referencia, \(G\) es singular porque sumar una constante a todos los voltajes deja las corrientes invariantes.
+
+En la implementación, el nodo 0 de la netlist es tierra y no aparece en el vector de incógnitas.
 
 ### 4.2 Ejemplo mínimo (solo teoría)
 
@@ -85,14 +87,14 @@ G =
 -\dfrac{1}{R_2} & \dfrac{1}{R_2}
 \end{bmatrix},
 \qquad
-I =
+b =
 \begin{bmatrix}
 I_s \\
 0
 \end{bmatrix}.
 \]
 
-Resolver \(G V = I\) entrega \(V_1\) y \(V_2\). Este ejemplo muestra la estructura general: diagonal con la suma de conductancias incidentes y fuera de la diagonal los acoplamientos negativos.
+Resolver \(G V = b\) entrega \(V_1\) y \(V_2\). Este ejemplo muestra la estructura general: diagonal con la suma de conductancias incidentes y fuera de la diagonal los acoplamientos negativos.
 
 ## 5. Propiedades de \(G\)
 
@@ -115,9 +117,10 @@ x^TGx=\sum_{(a,b)\in\mathcal E}\frac{(x_a-x_b)^2}{R_{ab}}+
 \sum_a\frac{x_a^2}{R_{a0}}\ge0.
 \]
 
-La energía solo puede anularse si \(x\) es constante en cada componente y cero en cualquier componente que tenga camino a tierra. Si alguna componente carece de camino a tierra, un vector constante no nulo en esa componente da \(x^TGx=0\), por lo que \(G\) es singular. Cuando todas las componentes tienen camino a tierra, la energía es positiva para todo \(x\ne0\); entonces \(G\) es invertible y el sistema tiene solución única, y sus autovalores son reales y positivos.
+La energía solo puede anularse si \(x\) es constante en cada componente y cero en cualquier componente que tenga camino a tierra. Si alguna componente carece de camino a tierra, un vector constante no nulo en esa componente da \(x^TGx=0\), por lo que \(G\) es singular. Cuando todas las componentes tienen camino a tierra, la energía es positiva para todo \(x\ne0\); entonces \(G\) es invertible, el sistema tiene solución única y sus autovalores son reales y positivos.
 
-En este modelo resistivo pasivo, las fuentes independientes modifican el vector derecho, no la definitud de \(G\). Fuentes ideales de tensión requieren otra formulación y quedan fuera de esta matriz conductiva simple. La Capa 3 debe detectar las componentes sin referencia.
+En este modelo resistivo pasivo, las fuentes independientes modifican el vector derecho, no la definitud de \(G\). Fuentes ideales de tensión requieren otra formulación y quedan fuera de esta matriz conductiva simple. La Capa 3 detecta las componentes sin referencia.
+
 ### 5.3 Dispersa
 
 Cada nodo físico se conecta solo a unos pocos nodos vecinos. Por ello cada fila de \(G\) tiene a lo sumo \(d_a + 1\) entradas no nulas, donde \(d_a\) es el grado del nodo \(a\). Para circuitos grandes:
@@ -139,13 +142,9 @@ G_{ab}\le0\quad(a\ne b).
 
 Así, \(G\) es una **M-matriz** débilmente dominante por filas. Cada componente conexa de la malla incógnita produce un bloque irreducible; si tiene camino a tierra, al menos una fila del bloque es estrictamente dominante. Bajo estas hipótesis Jacobi y Gauss-Seidel convergen. Para varias componentes, la condición debe cumplirse bloque a bloque. La dominancia débil por sí sola no garantiza convergencia.
 
-### 5.5 Fuente real y equivalente de Norton
+## 6. Métodos iterativos
 
-Una fuente de tensión ideal \(V_s\) en serie con \(R_s>0\) equivale, vista desde sus terminales, a una fuente de corriente \(I_N=V_s/R_s\) en paralelo con la misma \(R_s\). Si el terminal positivo está en el nodo \(a\) y el otro en tierra, la resistencia añade \(1/R_s\) a \(G_{aa}\), y la fuente añade \(+I_N\) a \(b_a\) si inyecta corriente en \(a\) (el signo cambia con la orientación). Entre nodos \(a,c\), la resistencia añade \(+1/R_s\) a \(G_{aa},G_{cc}\) y \(-1/R_s\) a \(G_{ac},G_{ca}\); para una fuente con terminal positivo en \(a\), la corriente Norton apunta de \(c\) a \(a\) y agrega \(+I_N\) a \(b_a\), \(-I_N\) a \(b_c\).
-
-## 6. Métodos iterativos asociados
-
-La Capa 4 resuelve \(GV=b\), donde \(b\) es el vector de corrientes llamado \(I\) antes. Sea \(d_i=G_{ii}\), \(\mathcal N_i=\texttt{vecinos}[i]\), y cada \((j,g_{ij})\in\mathcal N_i\) el término fuera de diagonal \(G_{ij}\). La fila es
+La Capa 4 resuelve \(GV=b\). Sea \(d_i=G_{ii}\), \(\mathcal N_i=\texttt{vecinos}[i]\), y cada \((j,g_{ij})\in\mathcal N_i\) el término fuera de diagonal \(G_{ij}\). La fila es
 
 \[
 d_iV_i+\sum_{(j,g_{ij})\in\mathcal N_i}g_{ij}V_j=b_i.
@@ -185,21 +184,36 @@ y luego, para \(i=n-1,\ldots,0\):
 V_i^{(k+1)}=(1-\omega)Y_i+\frac{\omega}{d_i}\left(b_i-\sum_{\substack{j<i\\(j,g_{ij})\in\mathcal N_i}}g_{ij}Y_j-\sum_{\substack{j>i\\(j,g_{ij})\in\mathcal N_i}}g_{ij}V_j^{(k+1)}\right).
 \]
 
-Jacobi y Gauss-Seidel reciben \(\omega\) por la firma común, pero no la usan.
+Jacobi y Gauss-Seidel reciben \(\omega\) por la firma común, pero no lo usan. La Capa 2 valida siempre \(0<\omega<2\).
 
-Con la representación diagonal más vecinos, cada iteración recorre las entradas no nulas de la matriz; su costo es \(O(\mathrm{nnz})\). SSOR realiza dos barridos, que mantienen ese mismo orden asintótico por iteración.
+Con la representación diagonal más vecinos, cada iteración recorre las entradas no nulas de la matriz; su costo es \(O(\mathrm{nnz})\). SSOR realiza dos barridos, que mantienen ese mismo orden asintótico por iteración. El trabajo equivalente de SSOR es \(2\times\) sus iteraciones.
 
-### 6.2 Criterio de parada
+### 6.2 Criterio de parada, residual y error
 
-Tras cada iteración:
+La implementación actual usa como criterio de parada la **variación máxima entre iteraciones**:
 
 \[
-r_i=b_i-d_iV_i-\sum_{(j,g_{ij})\in\mathcal N_i}g_{ij}V_j,\qquad
-\frac{\lVert b-GV\rVert_\infty}{\lVert b\rVert_\infty}
-=\frac{\max_i|r_i|}{\max_i|b_i|}<\text{tolerancia}.
+\Delta^{(k)}=\max_i\left|V_i^{(k+1)}-V_i^{(k)}\right|,
+\qquad
+\text{detener si } \Delta^{(k)}<\text{tolerancia}.
 \]
 
-También se detiene al llegar a max_iteraciones; si el criterio no se cumplió, no se declara convergencia. Si \(b=0\), el cociente no está definido: la convención para ese caso (por ejemplo, residuo absoluto) queda [POR CONFIRMAR].
+También se detiene al llegar a `max_iteraciones`; si el criterio no se cumplió, no se declara convergencia (`convergio = false`).
+
+Al final se calcula el **residual absoluto máximo**:
+
+\[
+r_i=b_i-d_iV_i-\sum_{(j,g_{ij})\in\mathcal N_i}g_{ij}V_j,
+\qquad
+\texttt{residual\_max}=\lVert b-GV\rVert_\infty=\max_i|r_i|.
+\]
+
+Es importante no confundir estas dos magnitudes:
+
+- `historial[k]` mide cuánto cambió la solución entre dos iteraciones;
+- `residual_max` mide cuánto se aleja la solución final de la ecuación \(G V=b\).
+
+El código **no** usa un residual relativo \(\lVert b-GV\rVert_\infty/\lVert b\rVert_\infty\) como criterio de parada. Por eso el caso \(b=0\) no requiere una división especial: la variación absoluta sigue siendo una magnitud bien definida.
 
 ### 6.3 Hipótesis de convergencia
 
@@ -210,49 +224,192 @@ Para la iteración estacionaria \(V^{(k+1)}=TV^{(k)}+c\), la condición necesari
 - **SOR (teorema de Ostrowski-Reich):** si \(G\) es simétrica definida positiva, converge si y solo si \(0<\omega<2\). El intervalo de \(\omega\) sin la hipótesis SDP no da esa garantía.
 - **SSOR:** para la iteración estándar de dos barridas definida arriba y \(G\) SDP, converge si y solo si \(0<\omega<2\).
 
-Las afirmaciones presuponen diagonal no nula. Resistencias positivas y un camino a tierra por componente dan SDP; cada bloque conectado es además irreducible, débilmente dominante y estricto en al menos una fila, por lo que las garantías de Jacobi y Gauss-Seidel también aplican.
+Las afirmaciones presuponen diagonal no nula. Resistencias positivas y un camino a tierra por componente dan SDP; cada bloque es además irreducible, débilmente dominante y estricto en al menos una fila, por lo que las garantías de Jacobi y Gauss-Seidel también aplican.
 
-> La convergencia depende de las propiedades espectrales de \(G\) y del valor de \(\omega\). La Capa 2 valida los parámetros; la Capa 4 documenta y aplica el criterio de parada; la Capa 5 compara y exporta los resultados.
+> La convergencia depende de las propiedades espectrales de \(G\) y del valor de \(\omega\). La Capa 2 valida los parámetros; la Capa 4 aplica el criterio de parada; la Capa 5 compara y exporta los resultados.
 
-## 7. Ejemplo: malla 3×3
+### 6.4 Ejemplo de una actualización SOR (caso sintético)
 
-La malla tiene nodos del netlist 1 a 9 (índices 0 a 8), resistencias de \(1\,\Omega\) entre vecinos horizontales y verticales, fugas de \(10\,\Omega\) a tierra en todos los nodos e inyección de \(1\,A\) en el nodo 5 (índice 4). El fixture backend/tests/fixtures/malla_3x3.json contiene la netlist y la matriz dispersa. La diagonal es \([2.1,3.1,2.1,3.1,4.1,3.1,2.1,3.1,2.1]\), los acoplamientos entre vecinos son \(-1\,S\), y \(b=[0,0,0,0,1,0,0,0,0]^T\,A\).
+El fixture `backend/tests/fixtures/esqueleto_sprint3.json` contiene un caso de dos nodos, tres resistencias de 1 kΩ y una fuente de 1 mA, sin `.malla`, con \(\omega=1.2\) y máximo dos iteraciones. Las filas, en mS, V y mA, son
 
-La solución generada con numpy.linalg.solve, en voltios, es
+\[
+2V_0 - V_1 = 1,
+\qquad
+2V_1 - V_0 = 0.
+\]
+
+Partiendo de \(V^{(0)}=[0,0]\), en la primera iteración:
+
+1. **Nodo 0.** El punto Gauss-Seidel es
+   \[
+   \frac{1-0}{2}=0.5\ \text{V},
+   \]
+   y SOR da
+   \[
+   (1-1.2)\cdot 0 + 1.2\cdot 0.5 = 0.6\ \text{V}.
+   \]
+2. **Nodo 1.** El nodo 0 ya vale 0.6 V en el barrido actual. El punto Gauss-Seidel es
+   \[
+   \frac{0-(-1)\cdot 0.6}{2}=0.3\ \text{V},
+   \]
+   y SOR da
+   \[
+   (1-1.2)\cdot 0 + 1.2\cdot 0.3 = 0.36\ \text{V}.
+   \]
+
+La instantánea después de la primera iteración es \([0.6, 0.36]\) V. Después de la segunda es \([0.696, 0.3456]\) V. Esta explicación es manual: la API actual solo devuelve esas instantáneas en `trayectoria`, no el detalle de cada actualización por fila. La variación de un nodo es \(V_{\text{después}}-V_{\text{antes}}\); no es el residual \(b-GV\) ni el máximo cambio registrado al final de una iteración.
+
+## 7. Almacenamiento disperso
+
+El sistema se guarda como diagonal más vecinos:
+
+- `diagonal[i]` = \(G_{ii}\);
+- `vecinos[i]` = pares \([j, G_{ij}]\) con \(j\ne i\);
+- `b[i]` = \(b_i\).
+
+No se almacenan los ceros. Para una malla de 50×50 (2500 incógnitas), la matriz densa tendría 6 250 000 entradas; el formato disperso ronda las 12 500 entradas contando la diagonal. Esta representación permite que cada iteración cueste \(O(\mathrm{nnz})\).
+
+## 8. Ejemplo: malla 3×3
+
+La malla del fixture tiene nodos del netlist 1 a 9 (índices 0 a 8), resistencias de \(1\,\Omega\) entre vecinos horizontales y verticales, fugas de \(10\,\Omega\) a tierra en todos los nodos e inyección de \(1\,A\) en el nodo 5 (índice 4). El fixture `backend/tests/fixtures/malla_3x3.json` contiene la netlist y la matriz dispersa. La diagonal es \([2.1,3.1,2.1,3.1,4.1,3.1,2.1,3.1,2.1]\), los acoplamientos entre vecinos son \(-1\,S\), y \(b=[0,0,0,0,1,0,0,0,0]^T\,A\).
+
+La solución generada con `numpy.linalg.solve`, en voltios, es
 
 \[
 V\approx[1.05764146,\ 1.11052353,\ 1.05764146,\ 1.11052353,\ 1.32734003,\ 1.11052353,\ 1.05764146,\ 1.11052353,\ 1.05764146]^T.
 \]
 
-## 8. Tensión de paso y de toque
+Para la malla nominal de `datos/malla_3x3.json` (enlaces de 1 kΩ, fugas de 10 kΩ y fuente de 5 V con 220 Ω), la solución calculada es aproximadamente:
 
-Según la decisión A2, cada nodo de la malla representa un punto del terreno y cada componente \(V_i\) es el potencial del terreno en ese punto. La **tensión de paso** entre nodos vecinos \(i\) y \(j\) es
+| Zona | Potencial respecto a tierra |
+| --- | ---: |
+| Esquinas | 3.418 V |
+| Bordes | 3.588 V |
+| Centro (nodo de falla) | 4.289 V |
+
+Con tolerancia `1e-8` y \(\omega=1.6\), las iteraciones son Jacobi 138, Gauss-Seidel 71, SOR 40 y SSOR 50 (100 barridos equivalentes).
+
+## 9. Equivalentes de Thévenin y Norton
+
+### 9.1 Teorema de Thévenin
+
+Cualquier red lineal de dos terminales compuesta por resistencias y fuentes independientes puede sustituirse, vista desde esos terminales, por:
+
+- una fuente de tensión \(V_{Th}\) igual a la tensión en circuito abierto entre los terminales;
+- una resistencia \(R_{Th}\) igual a la resistencia equivalente vista desde los terminales, con las fuentes independientes desactivadas.
+
+La representación es:
+
+\[
+V_{ab}=V_{Th}-I\,R_{Th},
+\]
+
+donde \(I\) es la corriente que sale del terminal positivo hacia la carga.
+
+### 9.2 Teorema de Norton
+
+La misma red puede representarse por:
+
+- una fuente de corriente \(I_N\) igual a la corriente de cortocircuito entre los terminales;
+- una resistencia \(R_N\) en paralelo con la fuente.
+
+La relación con Thévenin es:
+
+\[
+I_N=\frac{V_{Th}}{R_{Th}},
+\qquad
+R_N=R_{Th}.
+\]
+
+### 9.3 Relación entre ambas representaciones
+
+Thévenin y Norton son dos formas equivalentes de describir la misma red lineal desde dos terminales. No cambian la red física ni reducen por sí solas los potenciales de la malla. Convertir una representación en otra es un cambio de modelo, no una modificación del circuito.
+
+### 9.4 Operación A: transformación de una fuente con resistencia en serie (implementada)
+
+La Capa 3 implementa una transformación **local** para cada fuente de tensión con resistencia en serie:
+
+\[
+V_s \text{ en serie con } R_s
+\quad\longleftrightarrow\quad
+I_N=\frac{V_s}{R_s} \text{ en paralelo con } R_s.
+\]
+
+En el sistema nodal:
+
+- la conductancia \(1/R_s\) se estampa entre los dos bornes de la fuente;
+- la corriente \(I_N\) se inyecta desde el borne negativo hacia el positivo.
+
+Esta operación es la que permite escribir `V1 5 0 5 220` en la netlist y construir `G·V = b` sin fuentes de tensión ideales. Está implementada en `backend/capa3_traduccion/constructor_sistema.py` y descrita en `backend/capa3_traduccion/netlist_reader.py`.
+
+### 9.5 Operación B: equivalente de una red completa desde dos terminales (pendiente)
+
+Obtener el equivalente de Thévenin o Norton de **toda la red** vista desde dos terminales seleccionados es una funcionalidad distinta y **no implementada**.
+
+Para un par de terminales \(a\) y \(b\):
+
+1. **Tensión de circuito abierto:** resolver la red original con los métodos existentes y calcular \(V_{Th}=V_a-V_b\). No se agrega una carga entre los terminales.
+2. **Resistencia equivalente:** desactivar las fuentes independientes (fuentes de tensión a 0 V conservando su resistencia serie; fuentes de corriente a 0 A), inyectar una corriente de prueba \(I_{test}\) entre \(a\) y \(b\), resolver el sistema con la misma matriz de conductancias y calcular
+   \[
+   R_{Th}=\frac{V_a-V_b}{I_{test}}.
+   \]
+3. **Norton:** calcular \(I_N=V_{Th}/R_{Th}\) y \(R_N=R_{Th}\).
+
+Para un sistema resistivo lineal, estos cálculos pueden aprovechar la matriz de conductancias y los métodos numéricos existentes. **No es necesario calcular explícitamente la inversa completa de \(G\)**: basta con resolver sistemas lineales adicionales con el mismo solver.
+
+### 9.6 Diferencia entre A y B
+
+| Operación | Qué transforma | Estado |
+| --- | --- | --- |
+| A. Fuente \(V\) con \(R\) en serie → Norton local | Una sola fuente y su resistencia | Implementada |
+| B. Red completa desde dos terminales → Thévenin/Norton | Toda la red vista desde un par de terminales | Pendiente |
+
+No deben confundirse. La operación A es parte de la construcción del sistema; la operación B es una herramienta de análisis para estudiar propuestas correctivas. Convertir una fuente a Norton no reduce el potencial de un nodo; para reducir potenciales hay que modificar el circuito (por ejemplo, añadir un camino resistivo a tierra).
+
+### 9.7 Limitaciones de los equivalentes
+
+- Solo son válidos para redes lineales resistivas con fuentes independientes.
+- No se aplican a fuentes dependientes ni a elementos no lineales.
+- La desactivación de fuentes debe conservar las resistencias internas.
+- La orientación de los terminales define el signo de \(V_{Th}\) e \(I_N\).
+- El equivalente es una representación matemática; no constituye una solución física ni una certificación de seguridad.
+
+## 10. Tensión de paso y de contacto
+
+Cada nodo de la malla representa un punto discretizado del terreno y cada componente \(V_i\) es el potencial del terreno en ese punto. La **tensión de paso** entre nodos vecinos \(i\) y \(j\) es
 
 \[
 E_{\mathrm{paso}}=|V_i-V_j|,
 \]
 
-donde la separación entre puntos de la malla queda [POR CONFIRMAR]. La **tensión de toque** es la diferencia entre el potencial del nodo que representa la estructura y el potencial del terreno en el punto \(i\):
+donde la distancia de paso debe definirse explícitamente; la directiva `.malla` puede declarar `separacion_m`, pero el código no la usa todavía para este cálculo. La **tensión de toque** es la diferencia entre el potencial del nodo que representa la estructura y el potencial del terreno en el punto \(i\):
 
 \[
 E_{\mathrm{toque}}=|V_{\mathrm{estructura}}-V_i|,
 \]
 
-con la identificación del nodo de estructura y el punto \(i\) de evaluación [POR CONFIRMAR]. No se fijan límites normativos de IEEE Std 80.
+con la identificación del nodo de estructura y el punto \(i\) de evaluación pendiente.
 
-## 9. Flujo completo del sistema
+El código actual **no** calcula ni certifica estas magnitudes. El semáforo clasifica el potencial nodal absoluto, no la tensión de paso o de contacto. No se fijan límites normativos de IEEE Std 80.
 
-1. **Capa 3:** lee la netlist, identifica nodos y componentes, elige la referencia y construye \(G\) e \(I\) mediante estampado nodal.
+## 11. Flujo completo del sistema
+
+1. **Capa 3:** lee la netlist, identifica nodos y componentes, elige la referencia y construye \(G\) y \(b\) mediante estampado nodal.
 2. **Capa 2:** valida parámetros y solicita la resolución del sistema.
 3. **Capa 4:** recibe la matriz dispersa \((n,\text{diagonal},\text{vecinos},b)\) y ejecuta Jacobi, Gauss-Seidel, SOR o SSOR.
-4. **Capa 5:** serializa y exporta los resultados; compara métricas entre métodos.
+4. **Capa 5:** clasifica los potenciales, calcula el veredicto, prepara las series y exporta los resultados.
 5. **Frontend:** consume únicamente la API de la Capa 2 y presenta los resultados.
 
-## 10. Alcance de este documento
+## 12. Alcance y limitaciones del modelo
 
-Este documento describe la teoría necesaria para implementar y validar las capas 3, 4 y 5. No incluye código, algoritmos implementados ni decisiones de interfaz. El formato interno de almacenamiento es disperso (diagonal más vecinos); cualquier otra optimización, como los precondicionadores, se decidirá en el Sprint correspondiente y deberá respetar las reglas de desacoplamiento del `README.md`.
+- Es un modelo resistivo, lineal y de estado estacionario.
+- No incluye régimen transitorio, capacitancias, inductancias ni fuentes dependientes.
+- Los nodos son una discretización del terreno; no se modela la resistividad del suelo ni la geometría tridimensional.
+- Los umbrales del semáforo son didácticos y configurables; no son límites normativos.
+- El modelo no sustituye un estudio de puesta a tierra conforme a IEEE Std 80.
+- La obtención automática del equivalente de Thévenin/Norton de la red y la generación de propuestas correctivas están pendientes.
 
-## 11. Referencias
+## 13. Referencias
 
 - R. L. Burden y J. D. Faires, *Análisis Numérico*.
 - G. Strang, *Introduction to Linear Algebra*.
@@ -262,8 +419,8 @@ Este documento describe la teoría necesaria para implementar y validar las capa
 - J. Demmel, *Applied Numerical Linear Algebra*, cap. 6.5.5, [material del autor](https://www.stat.uchicago.edu/~lekheng/courses/302/demmel/demmch6.pdf).
 - N. Hu, *Linear stationary iterative methods*, [notas de UCLA](https://www.math.ucla.edu/~njhu/notes/nla/lin-iter/lsiter/).
 
-## 12. Supuestos para validar con el docente
+## 14. Preguntas abiertas
 
-1. Para \(b=0\), ¿se usará residuo absoluto y qué valor de tolerancia se define?
-2. ¿Qué modelo, distancias y ubicaciones se usarán para obtener potenciales de superficie en los cálculos de paso y toque? Los valores normativos quedan [POR CONFIRMAR].
-3. ¿Se admitirán equivalentes Norton entre dos nodos además de nodo-tierra, y qué convención de orientación/signo tendrá la netlist?
+1. ¿Qué modelo, distancias y ubicaciones se usarán para obtener potenciales de superficie en los cálculos de paso y toque?
+2. ¿Se admitirán equivalentes Norton entre dos nodos no conectados a tierra y qué convención de orientación tendrá la netlist?
+3. ¿Qué criterio de aceptación se usará para validar una propuesta correctiva y compararla con la malla original?

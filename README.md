@@ -1,126 +1,129 @@
-# ElectronicCircuits1 — Análisis de circuitos con métodos numéricos
+# GroundSafe Analytics
 
-Aplicación para el análisis de circuitos electrónicos mediante métodos numéricos iterativos, organizada en cinco capas desacopladas. El backend está migrado a **Python + FastAPI** y el frontend a **React + Vite**.
+Aplicación para el análisis nodal de mallas de puesta a tierra mediante métodos numéricos iterativos, organizada en cinco capas desacopladas. El backend está implementado en **Python + FastAPI** y el frontend en **React + Vite**.
 
 > **Nota de migración**
-> Este repositorio fue migrado de Spring Boot (Java) a Python/FastAPI. El código Java original se conservó en `_legacy_java/` y se retiró del árbol de trabajo en el commit `8e50ea7`; permanece disponible en el historial de Git como referencia histórica.
+> El repositorio fue migrado de Spring Boot (Java) a Python/FastAPI. El código Java original se conservó en `_legacy_java/` y se retiró del árbol de trabajo en el commit `8e50ea7`; permanece disponible en el historial de Git como referencia histórica.
 
-## Estado actual — Sprint 2
+## 1. Descripción general
 
-| Elemento | Estado |
-| --- | --- |
-| Capa 1: vistas Contexto, Inicio y Simulación (mapa de calor, visor de netlist, comparación, paso a paso, CSV) | ✅ Conectadas a la API real |
-| Capa 2: `POST /malla`, `/netlist`, `/simular`, `/comparar`, `/exportar`, validaciones 422 y Modo Demo 50×50 | ✅ Implementada |
-| Capa 3: netlist (incluida la fuente `V` con R en serie), sistema disperso, estructura 0-based y ecuaciones nodales | ✅ Implementada |
-| Capa 4: Jacobi, Gauss-Seidel, SOR, SSOR y conclusión automática | ✅ Python puro |
-| Capa 5: semáforo, exportación CSV y series logarítmicas | ✅ Implementada |
-| Datos: `datos/malla_3x3.json` (1 kΩ, 10 kΩ, 5 V + 220 Ω) y `datos/demo_50x50.json` | ✅ Generados con `datos/generador.py` |
-| Montaje físico y `datos/mediciones_montaje_v1.csv` | ⛔ Pendiente (D6–D7) |
-| Pruebas | ✅ 134 pruebas pasan |
+GroundSafe Analytics recibe una netlist que describe una malla resistiva de puesta a tierra, construye el sistema lineal disperso `G·V = b`, lo resuelve con Jacobi, Gauss-Seidel, SOR o SSOR y presenta los potenciales nodales como un mapa de riesgo. El semáforo clasifica cada nodo según un porcentaje de un límite configurable.
 
-## Stack
+El sistema es una herramienta académica de análisis. **No certifica seguridad eléctrica conforme a IEEE Std 80** ni sustituye un estudio de puesta a tierra.
+
+## 2. Objetivo del software
+
+- Traducir una netlist validada a un sistema de ecuaciones nodales.
+- Resolver el sistema con cuatro métodos iterativos y comparar su convergencia.
+- Calcular potenciales nodales, residuales y métricas de costo.
+- Clasificar los nodos y generar un veredicto global.
+- Visualizar la malla, las ecuaciones, el paso a paso y el banco virtual.
+- Exportar resultados calculados a CSV.
+- Servir como base para un futuro módulo de propuestas correctivas con equivalentes de Thévenin/Norton.
+
+## 3. Estado actual de las funcionalidades
+
+| Área | Estado | Detalle |
+| --- | --- | --- |
+| Capa 1: Contexto, Inicio y Simulación | ✅ Implementada | Mapa de calor, visor de netlist, comparación, paso a paso, banco virtual y CSV. |
+| Capa 2: API y control | ✅ Implementada | `/health`, `/parametros`, `/malla`, `/netlist`, `/simular`, `/comparar`, `/exportar`; errores 422 y Modo Demo. |
+| Capa 3: traducción | ✅ Implementada | Netlist, fuente `V` con R en serie, sistema disperso, estructura 0-based y ecuaciones. |
+| Capa 4: métodos numéricos | ✅ Implementada | Jacobi, Gauss-Seidel, SOR, SSOR y conclusión automática; solo biblioteca estándar. |
+| Capa 5: servicios | ✅ Implementada | Semáforo, veredicto, series logarítmicas y CSV. |
+| Datos sintéticos | ✅ Implementados | `datos/malla_3x3.json`, `datos/demo_50x50.json` y `datos/generador.py`. |
+| Trayectoria paso a paso | ⚠️ Parcial | Instantáneas por iteración para mallas de hasta 100 nodos; no es una traza por nodo. |
+| Banco virtual | ✅ Implementado | Representación de la netlist; no es una medición. |
+| Modo Demo 50×50 | ✅ Implementado | Resultados precalculados solo con la netlist y parámetros canónicos. |
+| Montaje físico y mediciones | ⛔ Pendiente | No hay evidencia de montaje ni CSV de mediciones reales. |
+| Thévenin/Norton de una red | ⛔ Pendiente | Solo existe la transformación local de fuentes `V` con R en serie. |
+| Propuestas correctivas y comparación original/modificada | ⛔ Pendiente | Documentadas conceptualmente, no implementadas. |
+| Traza detallada de SOR por nodo | ⛔ Pendiente | Solo hay contrato preliminar no conectado. |
+| Vistas de Casos, Validación y Solución | ⛔ Pendientes | `CasosReales/` y `Validacion/` solo contienen `.gitkeep`; no hay vista de Solución. |
+
+## 4. Arquitectura resumida
+
+La aplicación se organiza en cinco capas:
+
+| Capa | Directorio | Responsabilidad |
+| --- | --- | --- |
+| 1. Presentación | `frontend/` | Vistas, controles y visualización; solo consume HTTP. |
+| 2. Control | `backend/capa2_control/`, `backend/main.py` | Validación, orquestación, rutas FastAPI y Modo Demo. |
+| 3. Traducción | `backend/capa3_traduccion/` | Netlist → sistema disperso y estructura 0-based. |
+| 4. Métodos | `backend/capa4_metodos/` | Jacobi, Gauss-Seidel, SOR y SSOR. |
+| 5. Servicios | `backend/capa5_servicios/` | Semáforo, series y CSV. |
+
+Reglas de desacoplamiento:
+
+1. La Capa 4 no importa FastAPI ni las otras capas; solo usa la biblioteca estándar.
+2. Las capas 3 y 5 no se conocen entre sí.
+3. La Capa 2 es la única que orquesta.
+4. El frontend solo habla con la Capa 2 por HTTP.
+
+El detalle está en [`docs/arquitectura.md`](docs/arquitectura.md).
+
+## 5. Tecnologías utilizadas
 
 | Capa técnica | Tecnología |
 | --- | --- |
 | Backend / API | Python 3.11+, FastAPI, Uvicorn |
 | Validación de datos | Pydantic v2 |
-| Álgebra numérica | NumPy |
+| Álgebra numérica | NumPy (solo como referencia en pruebas; los solvers de producción usan biblioteca estándar) |
 | Frontend | React 18 + TypeScript, Vite 5 |
 | Gráficas | Chart.js (convergencia), SVG (mapa de calor) |
-| Pruebas | pytest |
+| Pruebas | pytest y pruebas de frontend en `frontend/tests/` |
 
-## Estructura
+## 6. Estructura del repositorio
 
 ```text
 ElectronicCircuits1_NumericAlgorithmsForEngineering/
 ├── backend/
-│   ├── main.py                     # FastAPI: rutas de la Capa 2 y errores 422
-│   ├── capa2_control/              # validadores, controlador (orquestación), rutas, demo
-│   ├── capa3_traduccion/           # netlist_reader, constructor_sistema, estructura,
-│   │                               # conversion_resultados, generador_mallas
-│   ├── capa4_metodos/              # jacobi, gauss_seidel, sor, ssor, analizador, tipos
-│   ├── capa5_servicios/            # semaforo, exportador (CSV), series
-│   └── tests/
+│   ├── main.py                     # FastAPI: rutas y errores 422
+│   ├── capa2_control/              # validadores, controlador, rutas, demo, contrato de traza
+│   ├── capa3_traduccion/           # netlist, sistema disperso, estructura, generador
+│   ├── capa4_metodos/              # jacobi, gauss_seidel, sor, ssor, analizador
+│   ├── capa5_servicios/            # semáforo, exportador, series
+│   └── tests/                      # pruebas y fixtures
 ├── datos/
-│   ├── generador.py                # Escribe malla_3x3.json y demo_50x50.json
-│   ├── malla_3x3.json              # Malla del montaje, índices 0–8
-│   └── demo_50x50.json             # Resultados precalculados del Modo Demo
-├── frontend/src/
-│   ├── App.tsx                     # Navegación (#/contexto, #/, #/simulacion)
-│   ├── services/api.ts             # Cliente HTTP de la Capa 2
-│   ├── components/                 # PanelControl, MapaCalor, VisorNetlist,
-│   │                               # GraficaConvergencia, PasoAPaso, …
-│   └── views/                      # Contexto, Inicio, Simulacion, Comparacion
-└── docs/
-    ├── modelo_matematico.md
-    ├── formato_netlist.md
-    ├── contrato_api.md             # Formato disperso y endpoints
-    └── mockups/                    # Diseños del Sprint 2
+│   ├── generador.py                # escribe malla_3x3.json y demo_50x50.json
+│   ├── malla_3x3.json              # malla nominal, índices 0–8
+│   └── demo_50x50.json             # resultados precalculados del Modo Demo
+├── frontend/
+│   └── src/                        # App, vistas, componentes, servicios y tipos
+├── docs/                           # documentación técnica
+└── odd/tasks/                      # notas de trabajo
 ```
 
-## Las 5 capas
+## 7. Instalación
 
-| Capa | Directorio | Responsable | Estado |
-| --- | --- | --- | --- |
-| 1. Presentación | `frontend/` | Diseñador UI | Vistas conectadas; solo consume HTTP de la Capa 2 |
-| 2. Control | `backend/capa2_control/` | Líder / responsable Capa 2 | Validaciones 422, orquestación y Modo Demo |
-| 3. Traducción | `backend/capa3_traduccion/` | Especialista de datos | Netlist → sistema disperso y estructura 0-based |
-| 4. Métodos | `backend/capa4_metodos/` | Ingeniero numérico | 4 métodos y conclusión, solo biblioteca estándar |
-| 5. Servicios | `backend/capa5_servicios/` | Datos y servicios | Semáforo, CSV y series de convergencia |
-
-### Flujo de datos previsto
-
-```text
-Netlist
-   │
-   ▼
-Capa 3: G·V = b (formato disperso)
-   │
-   ▼
-Capa 4: Jacobi / Gauss-Seidel / SOR / SSOR
-   │
-   ▼
-Capa 2: valida, orquesta y expone la API
-   │                         │
-   ▼                         ▼
-Frontend (HTTP)          Capa 5: CSV / TXT
-```
-
-## Reglas de desacoplamiento
-
-Obligatorias y verificadas por `backend/tests/test_desacoplamiento.py`:
-
-1. **`capa4_metodos` no importa FastAPI ni las otras capas.** Es matemática pura: recibe la matriz y el vector, y devuelve resultados.
-2. **`capa3_traduccion` y `capa5_servicios` no se conocen entre sí.** La traducción no exporta y la exportación no parsea netlists.
-3. **`capa2_control` es la única que conoce a las demás.** Orquesta el flujo y es el único punto de entrada de la aplicación.
-4. **El frontend solo habla con `capa2_control` por HTTP.** No importa código Python ni accede directamente a las capas 3, 4 o 5.
-
-Reglas adicionales:
-
-- La Capa 2 puede importar las capas 3, 4 y 5; lo contrario está prohibido.
-- Las capas 3, 4 y 5 no crean rutas FastAPI.
-- Ninguna capa depende del código Java legado; este solo vive en el historial de Git.
-- Si una tarea cruza responsabilidades, se coordina con el líder antes de implementarla.
-
-## Documentación
-
-| Documento | Contenido |
-| --- | --- |
-| [`docs/esqueleto-sprint-3.md`](docs/esqueleto-sprint-3.md) | Acuerdo de colaboración para ecuaciones y futura traza SOR (sin activar) |
-| [`docs/modelo_matematico.md`](docs/modelo_matematico.md) | Obtención de `G` desde KCL y la ley de Ohm, propiedades de la matriz y convergencia |
-| [`docs/formato_netlist.md`](docs/formato_netlist.md) | Sintaxis de netlist, componentes y reglas de error |
-| [`docs/contrato_api.md`](docs/contrato_api.md) | Formato disperso entre las capas 3 y 4 y endpoints de la API |
-| [`docs/mockups/README.md`](docs/mockups/README.md) | Diseños del Sprint 2 y ajustes aplicados al implementarlos |
-
-## Ejecución
-
-### Backend
+### 7.1 Backend
 
 ```bash
 cd backend
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+Para pruebas:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+### 7.2 Frontend
+
+```bash
+cd frontend
+npm install
+```
+
+## 8. Ejecución
+
+### 8.1 Backend
+
+```bash
+cd backend
+source .venv/bin/activate
 uvicorn main:app --reload
 ```
 
@@ -128,29 +131,41 @@ uvicorn main:app --reload
 - Salud: `GET http://127.0.0.1:8000/health` → `{"status": "ok"}`
 - Documentación automática: `http://127.0.0.1:8000/docs`
 
-### Frontend
+### 8.2 Frontend
 
 ```bash
 cd frontend
-npm install
 npm run dev
 ```
 
-- Aplicación: `http://localhost:5173` (con el backend corriendo en el puerto 8000).
-- Vite reenvía `/api/*` al backend, así que no hace falta configurar CORS. Para otra URL: `VITE_API_URL=http://… npm run dev`.
+- Aplicación: `http://localhost:5173` con el backend en el puerto 8000.
+- Vite reenvía `/api/*` al backend. Para otra URL: `VITE_API_URL=http://… npm run dev`.
 - `npm run build` verifica los tipos (`tsc`) y genera `dist/`.
-- En Inicio, abra «Circuito virtual» → «Ver circuito». La vista usa la estructura cargada por la API, permite desplazarse y ajustar el zoom; al editar la netlist se oculta hasta volver a cargarla. Es una representación, no una medición. Las bandas indican dos cifras y multiplicador cuando representan exactamente el valor; no se presupone tolerancia.
-- Las marcas identifican los terminales de cada fuente; las tarjetas distinguen el valor nominal de ΔV calculado. La flecha de una fuente de corriente apunta desde el terminal «desde» al indicado por →. Pase el cursor, enfoque con Tab o toque una fuente, una resistencia o un LED para inspeccionar sus datos; Escape o un toque fuera cierra la lectura. Los enlaces muestran ΔV = V(a) − V(b), en el orden indicado y para la iteración seleccionada; antes de simular no hay potenciales calculados.
-- En Simulación, abra «Circuito virtual · potenciales por nodo» → «Ver circuito». Los LED rojos indican el voltaje calculado respecto a tierra (GND), visible al inspeccionarlos, y siguen la iteración seleccionada. Su brillo va de apagado a máximo entre 0 y 5 V de magnitud; por encima de 5 V solo cambia el valor numérico. Los LED son indicadores visuales: no alteran el circuito ni reemplazan el semáforo de riesgo.
-- Opcionalmente, el mantenedor puede configurar `VITE_TINKERCAD_3X3_URL=https://www.tinkercad.com/things/IDENTIFICADOR` antes de iniciar o compilar el frontend. Solo se muestra un enlace externo para la topología y valores canónicos de la 3×3 con falla en el nodo 4. Sin URL válida no aparece ningún enlace; la aplicación no crea ni publica proyectos.
 
-### Datos
+### 8.3 Uso básico
+
+1. En **Contexto** se explica el problema físico.
+2. En **Inicio** elija una plantilla (3×3, 10×10, 20×20 o 50×50) o edite/cargue una netlist.
+3. Configure método, tolerancia, máximo de iteraciones y, cuando corresponda, ω.
+4. Pulse **Iniciar Simulación**.
+5. En **Simulación** consulte el mapa de riesgo, el veredicto, la ecuación del nodo, la comparación de métodos, el paso a paso y el CSV.
+
+Notas de la interfaz:
+
+- El banco virtual representa la netlist; no mide ni altera el circuito.
+- Los LED de simulación son indicadores visuales del potencial respecto a GND; no reemplazan el semáforo.
+- El paso a paso está disponible para mallas de hasta 100 nodos.
+- El enlace externo de Tinkercad es opcional y solo aparece para la 3×3 canónica si se configura `VITE_TINKERCAD_3X3_URL`.
+
+### 8.4 Datos
 
 ```bash
 backend/.venv/bin/python datos/generador.py   # regenera malla_3x3.json y demo_50x50.json
 ```
 
-### Pruebas
+## 9. Pruebas
+
+### 9.1 Backend
 
 ```bash
 cd backend
@@ -159,35 +174,70 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-Cubren las capas 2 a 5, la API (incluidos los 422 y el Modo Demo en menos de 150 ms), los datos del Sprint 2 contra `numpy.linalg.solve` y las reglas de desacoplamiento.
+En el entorno de esta reorganización pasaron **136 pruebas**. Cubren las capas 2 a 5, la API (incluidos los 422 y el Modo Demo), los datos, las firmas de la Capa 4, el contrato disperso y las reglas de desacoplamiento.
 
-## Ramas y flujo de trabajo
+> Con las versiones actuales de FastAPI/Starlette, `TestClient` requiere además el paquete `httpx2`. Si `pytest` falla con el mensaje `requires the httpx2 package`, instálelo con `pip install httpx2`.
 
-```text
-main                  # producción / entregas estables
-└── develop           # integración del sprint (rama por defecto)
-    ├── feature/capa2-control
-    ├── feature/capa3-traduccion
-    ├── feature/capa4-jacobi
-    ├── feature/capa5-exportacion
-    ├── feature/frontend-vistas
-    └── feature/docs
+### 9.2 Frontend
+
+```bash
+cd frontend
+npm run build
 ```
 
-- Cada integrante crea su rama desde `develop`: `feature/capaX-descripcion` o `feature/integrante-descripcion`.
-- El trabajo se integra a `develop` mediante Pull Request.
+Las pruebas del frontend están en `frontend/tests/` (`.mjs`): las unitarias usan `node:test` y las de navegador requieren Playwright (`PLAYWRIGHT_MODULE`) y una instancia de Vite. Las pruebas de navegador interceptan `/api/*` con datos de prueba, así que no necesitan el backend activo. No hay un script `test` definido en `package.json`.
+
+## 10. Flujo de trabajo con Git
+
+```text
+main                  # versiones estables
+└── develop           # integración
+    ├── feature/capa2-control
+    ├── feature/capa3-traduccion
+    ├── feature/capa4-metodos
+    ├── feature/capa5-servicios
+    ├── feature/frontend-vistas
+    └── docs/descripcion
+```
+
+- Cada integrante crea su rama desde `develop`.
+- El trabajo se integra mediante Pull Request.
 - `main` solo recibe versiones estables desde `develop`.
 - Commits atómicos en estilo Conventional Commits: `feat(capa4): ...`, `fix(capa2): ...`, `docs: ...`, `test: ...`, `chore: ...`, `refactor: ...`.
 
-## Próximos pasos (Sprint 2, D6–D7)
+## 11. Índice de documentación
 
-| Rol | Tarea | Archivo(s) |
-| --- | --- | --- |
-| L + D | Montaje físico 3×3 y medición de los 9 nodos | `datos/mediciones_montaje_v1.csv`, fotos en `docs/` |
-| L | Auditoría de commits (≥ 3 días por integrante) | `tests/test_arquitectura.py` |
-| Todos | QA final y demostración | — |
+| Documento | Contenido |
+| --- | --- |
+| [`docs/arquitectura.md`](docs/arquitectura.md) | Arquitectura de cinco capas, módulos, flujo de datos, desacoplamiento y representación dispersa. |
+| [`docs/contrato_api.md`](docs/contrato_api.md) | Endpoints, payloads, errores 422, formato disperso, ecuaciones y trayectorias. |
+| [`docs/formato_netlist.md`](docs/formato_netlist.md) | Sintaxis de netlist, fuentes, `.malla`, validaciones y mallas sintéticas. |
+| [`docs/modelo_matematico.md`](docs/modelo_matematico.md) | `G·V = b`, propiedades de la matriz, métodos iterativos, Thévenin y Norton. |
+| [`docs/diagnostico_electrico.md`](docs/diagnostico_electrico.md) | Diagnóstico actual, semáforo, veredicto y límites. |
+| [`docs/propuestas_de_solucion.md`](docs/propuestas_de_solucion.md) | Módulo futuro de propuestas correctivas (pendiente). |
+| [`docs/funcionalidades_pendientes.md`](docs/funcionalidades_pendientes.md) | Inventario de funcionalidades pendientes por prioridad. |
+| [`docs/mockups/README.md`](docs/mockups/README.md) | Diseños de la interfaz y ajustes aplicados. |
 
-## Código legado
+## 12. Resumen de funcionalidades pendientes
+
+**Prioridad alta:** equivalente de Thévenin y Norton de una red, selección de nodos/terminales críticos, generación de propuestas correctivas, netlists modificadas, simulación automática de alternativas, comparación original/modificada y visualización de soluciones.
+
+**Prioridad media:** traza detallada de SOR por nodo, asociación con ecuaciones, voltaje anterior/posterior, vecinos usados por iteración, evaluación y ajuste de ω.
+
+**Validación y casos:** montaje físico, mediciones reales, comparación teórico/numérico/experimental, casos de estudio y evaluación de las limitaciones del modelo resistivo.
+
+El detalle, dependencias y criterios de aceptación están en [`docs/funcionalidades_pendientes.md`](docs/funcionalidades_pendientes.md).
+
+## 13. Limitaciones del proyecto
+
+- El modelo es resistivo, lineal y de estado estacionario.
+- Los nodos son una discretización del terreno; no se modela resistividad ni geometría tridimensional.
+- El semáforo clasifica potencial nodal absoluto; no calcula ni certifica tensiones de paso o de contacto.
+- El límite de tensión es didáctico y configurable.
+- No hay montaje físico ni mediciones reales versionadas.
+- GroundSafe Analytics no sustituye un estudio de puesta a tierra conforme a IEEE Std 80.
+
+## 14. Código legado
 
 El código Java/Spring Boot original se retiró del árbol actual en el commit `8e50ea7` y no se ejecuta ni se importa. Se puede consultar en el historial:
 

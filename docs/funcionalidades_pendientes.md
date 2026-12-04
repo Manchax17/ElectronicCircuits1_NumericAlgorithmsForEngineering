@@ -1,0 +1,334 @@
+# Funcionalidades pendientes
+
+Inventario organizado por componente funcional y prioridad, no por sprint. Cada entrada indica el estado real verificado en el código, el objetivo, las dependencias, los componentes afectados y los criterios de aceptación.
+
+Las prioridades son una propuesta organizativa y pueden ajustarse según las dependencias técnicas.
+
+---
+
+## Prioridad alta — Diagnóstico y propuestas correctivas
+
+### A1. Cálculo automático del equivalente de Thévenin
+
+- **Estado actual:** no implementado. Solo existe la transformación local de una fuente `V` con resistencia en serie a Norton.
+- **Objetivo:** obtener \(V_{Th}\) y \(R_{Th}\) de la red vista desde dos terminales seleccionados.
+- **Dependencias:** matriz de conductancias, solvers existentes, definición de terminales y orientación.
+- **Componentes afectados:** Capa 3 (acceso a `G` y `b`), Capa 4 (reutilización de solvers), Capa 2 (orquestación y contrato), Capa 5 (presentación de resultados).
+- **Criterios de aceptación:**
+  - para un circuito de prueba con solución analítica, \(V_{Th}\) y \(R_{Th}\) coinciden dentro de la tolerancia;
+  - no se calcula explícitamente la inversa completa de `G`;
+  - se documenta la orientación de los terminales y el signo;
+  - existen pruebas unitarias y de integración.
+
+### A2. Cálculo del equivalente Norton de una red
+
+- **Estado actual:** no implementado a nivel de red. La transformación local de fuentes `V` sí existe.
+- **Objetivo:** calcular \(I_N\) y \(R_N\) de la red desde dos terminales.
+- **Dependencias:** A1.
+- **Componentes afectados:** Capa 3, Capa 4, Capa 2, Capa 5.
+- **Criterios de aceptación:**
+  - \(I_N=V_{Th}/R_{Th}\) y \(R_N=R_{Th}\) se verifican con un caso conocido;
+  - se maneja \(R_{Th}=0\) o \(R_{Th}\to\infty\) con un error explícito;
+  - la respuesta distingue Norton de la transformación local de fuentes.
+
+### A3. Selección de nodos y terminales críticos
+
+- **Estado actual:** parcial. `POST /simular` ya devuelve nodos clasificados y `estructura.nodo_falla`, pero no existe un flujo para seleccionar un par de terminales ni una región crítica.
+- **Objetivo:** permitir elegir nodos en alerta/peligro y definir los terminales \(a\), \(b\) para el análisis.
+- **Dependencias:** resultados de simulación, estructura 0-based.
+- **Componentes afectados:** Capa 2 (nuevo contrato), Capa 1 (selección visual).
+- **Criterios de aceptación:**
+  - se pueden seleccionar nodos y terminales con índices 0-based;
+  - se validan los índices y la orientación;
+  - la selección conserva el límite y los parámetros de la simulación original;
+  - la interfaz informa si el nodo no existe o no es crítico.
+
+### A4. Generación de propuestas correctivas
+
+- **Estado actual:** no implementado. El sistema solo diagnostica.
+- **Objetivo:** proponer modificaciones resistivas representables en el modelo actual.
+- **Dependencias:** A1–A3, criterio de aceptación definido por el usuario/docente.
+- **Componentes afectados:** Capa 2 (orquestación), Capa 3 (netlists), Capa 4 (simulación), Capa 5 (comparación).
+- **Criterios de aceptación:**
+  - cada propuesta incluye problema, región, modificación, justificación, parámetros, resultado estimado y limitaciones;
+  - las modificaciones son válidas para el modelo resistivo;
+  - no se presentan Norton/Thévenin como soluciones físicas;
+  - las propuestas se pueden reproducir.
+
+### A5. Generación de netlists modificadas
+
+- **Estado actual:** el parser y el generador de mallas existen, pero no hay generación automática de alternativas.
+- **Objetivo:** representar cada propuesta como una netlist nueva sin alterar la original.
+- **Dependencias:** A4, [`formato_netlist.md`](formato_netlist.md).
+- **Componentes afectados:** Capa 3, Capa 2.
+- **Criterios de aceptación:**
+  - la netlist original se conserva;
+  - la nueva netlist pasa por `leer_netlist` sin errores;
+  - se registra el cambio exacto;
+  - se conserva la numeración consecutiva y el camino a tierra.
+
+### A6. Simulación automática de alternativas
+
+- **Estado actual:** los cuatro solvers existen, pero no hay un flujo que simule alternativas generadas.
+- **Objetivo:** ejecutar la simulación de cada propuesta con los métodos existentes.
+- **Dependencias:** A5.
+- **Componentes afectados:** Capa 2, Capa 4.
+- **Criterios de aceptación:**
+  - se reutilizan los solvers existentes, sin crear métodos nuevos innecesarios;
+  - se verifica convergencia y residual;
+  - se registran método, ω, tolerancia, iteraciones y tiempo;
+  - una alternativa que no converge se informa como tal.
+
+### A7. Comparación del estado original y modificado
+
+- **Estado actual:** no implementada como endpoint ni como vista. La comparación manual es posible con el solver, pero no está automatizada.
+- **Objetivo:** comparar cuantitativamente la malla original y cada alternativa.
+- **Dependencias:** A6.
+- **Componentes afectados:** Capa 2, Capa 5, Capa 1.
+- **Criterios de aceptación:**
+  - se comparan potencial máximo, nodos afectados, conteo por estado, reducción porcentual, diferencias entre nodos, convergencia, residual y número de modificaciones;
+  - se evalúa toda la malla, no solo el nodo modificado;
+  - se conserva el mismo límite y criterio en ambas simulaciones;
+  - se informa si ninguna alternativa cumple.
+
+### A8. Visualización de propuestas de solución
+
+- **Estado actual:** no implementada. `frontend/src/views/CasosReales/` y `frontend/src/views/Validacion/` están vacíos; no existe una vista de solución.
+- **Objetivo:** mostrar problema, equivalentes, propuestas, circuito original/modificado, mapas de calor y comparación.
+- **Dependencias:** A1–A7, contrato de API extendido.
+- **Componentes afectados:** Capa 1, Capa 2.
+- **Criterios de aceptación:**
+  - la vista distingue calculado, estimado y no disponible;
+  - no declara una solución válida si no convergió;
+  - muestra la justificación de la alternativa recomendada;
+  - reutiliza los componentes visuales existentes cuando sea posible.
+
+---
+
+## Prioridad media — Análisis numérico y visualización
+
+### M1. Traza detallada de las actualizaciones de SOR por nodo
+
+- **Estado actual:** contrato preliminar en `backend/capa2_control/contrato_traza.py` y `frontend/src/contratoTraza.ts`; **no conectado** a la API ni al solver. La `trayectoria` actual solo guarda instantáneas después de iteraciones completas.
+- **Objetivo:** registrar cada actualización real de SOR durante su único recorrido.
+- **Dependencias:** instrumentación del solver SOR, límites de nodos/pasos, política de muestreo.
+- **Componentes afectados:** Capa 4 (SOR), Capa 2 (contrato y activación), Capa 1 (visualización).
+- **Criterios de aceptación:**
+  - cada paso registra iteración 1-based, nodo 0-based, ω, voltaje antes/después, punto Gauss-Seidel, diagonal en S y b en A;
+  - `vecinos: null` significa no observado, nunca cero inferido;
+  - no se resuelve dos veces para generar la traza;
+  - existen pruebas de costo y fidelidad;
+  - la traza no altera el comportamiento de producción mientras no se active.
+
+### M2. Asociación de ecuaciones nodales con sus actualizaciones
+
+- **Estado actual:** `estructura.ecuaciones` ya asocia cada fila con su nodo y sus términos. Falta asociar cada actualización de la futura traza con la ecuación correspondiente.
+- **Objetivo:** vincular `ecuaciones[nodo]` con el paso de actualización de ese nodo.
+- **Dependencias:** M1.
+- **Componentes afectados:** Capa 2, Capa 1.
+- **Criterios de aceptación:**
+  - el nodo del paso identifica la fila de la ecuación;
+  - las unidades se convierten correctamente entre S/A y mS/mA;
+  - la interfaz resalta la ecuación y los vecinos usados.
+
+### M3. Visualización del voltaje anterior y posterior
+
+- **Estado actual:** `PasoAPaso.tsx` muestra instantáneas por iteración, no el antes/después de una actualización por nodo.
+- **Objetivo:** mostrar `voltaje_antes_V` y `voltaje_despues_V` de cada paso.
+- **Dependencias:** M1.
+- **Componentes afectados:** Capa 1.
+- **Criterios de aceptación:**
+  - se distingue claramente el valor anterior, el posterior y el punto Gauss-Seidel;
+  - la variación mostrada es `V_despues − V_antes`, no el residual;
+  - los valores no observados se muestran como no disponibles.
+
+### M4. Identificación de los valores de vecinos utilizados durante cada iteración
+
+- **Estado actual:** no implementado. La `trayectoria` actual no registra qué voltaje de vecino se usó.
+- **Objetivo:** mostrar, por paso, los vecinos con su coeficiente, voltaje usado y origen (`actual` o `anterior`).
+- **Dependencias:** M1.
+- **Componentes afectados:** Capa 4, Capa 2, Capa 1.
+- **Criterios de aceptación:**
+  - cada vecino incluye `nodo`, `coeficiente_S`, `voltaje_usado_V` y `origen`;
+  - `origen = actual` si el vecino ya fue actualizado en el barrido;
+  - `origen = anterior` si aún no lo fue;
+  - `vecinos: null` si no se observó el detalle.
+
+### M5. Evaluación del parámetro de relajación ω
+
+- **Estado actual:** ω es un parámetro manual validado en `(0, 2)`. No existe un estudio automático de ω ni una curva de iteraciones contra ω.
+- **Objetivo:** evaluar el efecto de ω en SOR y SSOR para una misma matriz.
+- **Dependencias:** solvers SOR/SSOR, presupuesto de ejecuciones.
+- **Componentes afectados:** Capa 4 (análisis), Capa 2 (orquestación), Capa 5 (series), Capa 1 (gráfica).
+- **Criterios de aceptación:**
+  - se registran los valores de ω ensayados y los resultados;
+  - se comparan iteraciones, barridos, residual y tiempo;
+  - no se declara un óptimo universal;
+  - se distingue el tiempo de elegir ω del tiempo de resolver.
+
+### M6. Estrategias de ajuste de ω para SOR y SSOR
+
+- **Estado actual:** no implementadas. La guía técnica propone usar la fórmula de Young y una semilla amortiguada para SSOR, pero no hay código.
+- **Objetivo:** proponer un ω candidato con hipótesis explícitas y, si no se pueden justificar, usar un barrido medido.
+- **Dependencias:** M5.
+- **Componentes afectados:** Capa 4, Capa 2.
+- **Criterios de aceptación:**
+  - la fórmula de Young se usa solo si se cumplen sus hipótesis (ordenación consistente/propiedad A, autovalores reales de Jacobi, \(\rho<1\));
+  - se documenta el ω sugerido, el ω efectivo y el motivo;
+  - la estimación es dispersa y sin NumPy en producción;
+  - el modo automático no cambia el comportamiento de las ejecuciones manuales.
+
+> Fórmulas de referencia, aún no implementadas:
+>
+> \[
+> B_J = I - D^{-1}G,\qquad
+> \omega_Y = \frac{2}{1+\sqrt{1-\rho(B_J)^2}}.
+> \]
+>
+> Para SSOR, una semilla amortiguada posible es
+>
+> \[
+> \omega_{\text{semilla}} = 1 + \alpha(\omega_{SOR}-1),\qquad \alpha=0.5.
+> \]
+>
+> La semilla no es un teorema ni un ajuste adaptativo del barrido.
+
+---
+
+## Validación y casos de estudio
+
+### V1. Montaje físico experimental
+
+- **Estado actual:** pendiente. No hay evidencia de un montaje físico en el repositorio.
+- **Objetivo:** construir la malla 3×3 nominal y medir los nueve potenciales respecto a GND.
+- **Dependencias:** componentes físicos, instrumentos, protocolo de medición.
+- **Componentes afectados:** documentación, datos, validación.
+- **Criterios de aceptación:**
+  - se registra el circuito realmente montado, las resistencias y la fuente;
+  - se mide cada nodo con fecha e instrumento;
+  - se guarda una fotografía del montaje;
+  - los datos se separan de los resultados simulados.
+
+### V2. Registro de mediciones reales
+
+- **Estado actual:** pendiente. No existe `datos/mediciones_montaje_v1.csv` versionado. El archivo local `datos/resultados_sor.csv` es una exportación de resultados calculados, no una medición física.
+- **Objetivo:** conservar las mediciones en un CSV independiente y trazable.
+- **Dependencias:** V1.
+- **Componentes afectados:** `datos/`, documentación.
+- **Criterios de aceptación:**
+  - una fila por nodo con potencial medido, incertidumbre y unidades;
+  - se registran fecha, instrumento y condiciones;
+  - el archivo no se confunde con el CSV de resultados de la API.
+
+### V3. Comparación entre resultados teóricos, numéricos y experimentales
+
+- **Estado actual:** no implementada. No existe `/validar` ni una vista de validación; `frontend/src/views/Validacion/` está vacío.
+- **Objetivo:** comparar la solución calculada con la medición física.
+- **Dependencias:** V1, V2, solver.
+- **Componentes afectados:** Capa 2 (posible endpoint), Capa 5 (métricas), Capa 1 (vista).
+- **Criterios de aceptación:**
+  - se calcula error firmado \(V_{sim}-V_{med}\) y error absoluto por nodo;
+  - se informa máximo y promedio;
+  - se omite el error relativo cuando la medición es nula o demasiado pequeña;
+  - se discuten las fuentes de discrepancia.
+
+### V4. Casos de estudio de aplicación
+
+- **Estado actual:** parcial. Existen plantillas sintéticas 3×3, 10×10, 20×20 y 50×50, pero no hay una vista de casos ni escenarios documentados con ubicación de falla y densidad.
+- **Objetivo:** definir al menos tres escenarios comparables.
+- **Dependencias:** generador de mallas, solver, criterio de aceptación.
+- **Componentes afectados:** datos, Capa 1, documentación.
+- **Criterios de aceptación:**
+  - cada escenario define tamaño, ubicación de falla y densidad;
+  - los resultados son reproducibles;
+  - se presenta mapa de calor y veredicto;
+  - se explica el límite usado.
+
+### V5. Evaluación de las limitaciones del modelo resistivo
+
+- **Estado actual:** las limitaciones están documentadas, pero no se ha realizado una evaluación experimental.
+- **Objetivo:** cuantificar en qué medida el modelo resistivo explica lo observado.
+- **Dependencias:** V1–V4.
+- **Componentes afectados:** documentación, análisis.
+- **Criterios de aceptación:**
+  - se identifican las fuentes de discrepancia (tolerancia de resistencias, fuente, contactos, instrumento, discretización);
+  - se reporta el error dentro de una discrepancia acotada;
+  - se explicita que el modelo no certifica IEEE Std 80.
+
+---
+
+## Otros pendientes identificados
+
+### O1. Endpoint `/veredicto`
+
+- **Estado actual:** no existe. El veredicto se calcula dentro de `POST /simular`.
+- **Objetivo:** exponer el veredicto de forma independiente si el producto lo requiere.
+- **Dependencias:** contrato de API.
+- **Componentes afectados:** Capa 2, Capa 5.
+- **Criterios de aceptación:** respuesta compatible con el veredicto actual; pruebas de contrato; no duplicar la lógica.
+
+### O2. Endpoint `/validar`
+
+- **Estado actual:** no existe.
+- **Objetivo:** comparar potenciales simulados con mediciones.
+- **Dependencias:** V2, V3.
+- **Componentes afectados:** Capa 2, Capa 5, Capa 1.
+- **Criterios de aceptación:** error por nodo, máximo y promedio; mediciones separadas de resultados calculados.
+
+### O3. Importación y exportación de archivos `.net` o `.txt`
+
+- **Estado actual:** no implementado. Solo se pega texto en la interfaz y se descarga CSV de resultados.
+- **Objetivo:** importar/exportar netlists recuperables.
+- **Dependencias:** parser existente.
+- **Componentes afectados:** Capa 1, Capa 2.
+- **Criterios de aceptación:** una netlist válida se importa, descarga y reimporta conservando componentes, valores y conexiones; una inválida no reemplaza el circuito vigente.
+
+### O4. Exportación PNG de la gráfica de convergencia
+
+- **Estado actual:** no implementada. Existe CSV y la gráfica en pantalla.
+- **Objetivo:** descargar la gráfica como imagen.
+- **Dependencias:** componente de gráfica.
+- **Componentes afectados:** Capa 1.
+- **Criterios de aceptación:** la imagen corresponde a los datos mostrados y conserva título, ejes y leyenda.
+
+### O5. Integración con Tinkercad
+
+- **Estado actual:** parcial. Solo existe un enlace externo opcional para la 3×3 canónica si se configura `VITE_TINKERCAD_3X3_URL`. No hay iframe ni importación de circuitos.
+- **Objetivo:** definir si se desea una integración real o mantener solo el enlace.
+- **Dependencias:** decisión de producto.
+- **Componentes afectados:** Capa 1.
+- **Criterios de aceptación:** si se implementa, se documenta el alcance y no se presenta como simulación propia.
+
+### O6. Automatización de pruebas y CI
+
+- **Estado actual:** no hay workflows de GitHub Actions en el repositorio. Las pruebas del backend se ejecutan localmente; el frontend tiene pruebas `.mjs` y `npm run build`, pero `package.json` no define un script `test`.
+- **Objetivo:** ejecutar pruebas automáticamente en cada PR.
+- **Dependencias:** decisión de infraestructura.
+- **Componentes afectados:** CI, documentación.
+- **Criterios de aceptación:** build y pruebas del backend/frontend se ejecutan en CI; un fallo bloquea la integración.
+
+### O7. Manual de usuario y guía de demostración
+
+- **Estado actual:** no hay un manual de usuario versionado en `docs/`.
+- **Objetivo:** permitir que una persona sin formación reproduzca la demo y lea los resultados.
+- **Dependencias:** funcionalidades estables.
+- **Componentes afectados:** documentación.
+- **Criterios de aceptación:** instalación desde cero, recorrido de las vistas, lectura del semáforo y limitaciones explicadas.
+
+---
+
+## Resumen de prioridades
+
+| Prioridad | Funcionalidades |
+| --- | --- |
+| Alta | A1–A8: Thévenin, Norton, selección de nodos, propuestas, netlists modificadas, simulación de alternativas, comparación y visualización. |
+| Media | M1–M6: traza SOR, asociación con ecuaciones, antes/después, vecinos, evaluación y ajuste de ω. |
+| Validación y casos | V1–V5: montaje, mediciones, comparación, casos de estudio y limitaciones del modelo. |
+| Otros | O1–O7: endpoints adicionales, importación/exportación, PNG, Tinkercad, CI y manual. |
+
+## Documentos relacionados
+
+- [`propuestas_de_solucion.md`](propuestas_de_solucion.md): diseño del módulo futuro.
+- [`modelo_matematico.md`](modelo_matematico.md): fundamentos de Thévenin, Norton y ω.
+- [`contrato_api.md`](contrato_api.md): contrato vigente y traza futura.
+- [`diagnostico_electrico.md`](diagnostico_electrico.md): alcance del diagnóstico actual.
