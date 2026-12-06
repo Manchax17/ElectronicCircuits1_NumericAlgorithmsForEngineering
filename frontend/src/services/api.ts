@@ -5,6 +5,8 @@ import type {
   Estructura,
   MallaGenerada,
   ParametrosServidor,
+  PeticionSolucion,
+  RespuestaSolucion,
   ResultadoComparacion,
   ResultadoSimulacion,
 } from '../tipos'
@@ -71,6 +73,8 @@ export const api = {
   simular: (cuerpo: CuerpoSolver & { metodo: ClaveMetodo; limite_v: number }) =>
     pedir<ResultadoSimulacion>('/simular', cuerpo),
   comparar: (cuerpo: CuerpoSolver) => pedir<ResultadoComparacion>('/comparar', cuerpo),
+  /** Borrador del contrato (§7): mientras Capa 2 no lo exponga, responde 404. */
+  solucion: (cuerpo: PeticionSolucion) => pedir<RespuestaSolucion>('/solucion', cuerpo),
   exportarCsv: (r: ResultadoSimulacion) =>
     pedir<string>('/exportar', {
       potenciales: r.potenciales,
