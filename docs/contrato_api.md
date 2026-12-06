@@ -25,6 +25,7 @@ Este documento describe el contrato vigente entre la Capa 1 (frontend), la Capa 
 | `POST` | `/simular` | Resuelve con un método y devuelve resultados. |
 | `POST` | `/comparar` | Ejecuta los cuatro métodos y los compara. |
 | `POST` | `/exportar` | Devuelve un CSV de resultados. |
+| `POST` | `/solucion` | **Borrador (§7), no implementado.** Genera y evalúa alternativas correctivas. |
 
 ### 2.1 Errores: HTTP 422
 
@@ -285,7 +286,170 @@ El fixture `backend/tests/fixtures/esqueleto_sprint3.json` y la prueba `backend/
 - La API no persiste simulaciones. El CSV es el único artefacto de exportación de resultados.
 - Una futura traza detallada requerirá definir límites de nodos, pasos, política de muestreo/truncamiento y pruebas de costo y fidelidad antes de activarla.
 
-## 7. Documentos relacionados
+## 7. Borrador: `POST /solucion` (Sprint 3)
+
+> **ESTADO: BORRADOR, PENDIENTE DE ACUERDO CON L (Capa 2) Y U (Capa 1).** Todavía no existe el endpoint. Esta sección fija los nombres de los campos para que las capas 3, 4, 5 y la vista Solución se programen contra el mismo esquema. Los nombres de la Capa 4 se toman de `EquivalenteRed`, `EstimacionRama` y `VerificacionRama` (PR #19 y #20).
+
+### 7.1 Propósito
+
+A partir de una netlist que ya se simuló, el endpoint:
+
+1. diagnostica la red original e identifica los nodos críticos;
+2. calcula el equivalente de Thévenin/Norton visto desde los terminales;
+3. genera netlists candidatas con modificaciones resistivas;
+4. simula cada candidata completa con los métodos existentes;
+5. aplica los criterios de aceptación y recomienda una candidata, o informa que ninguna cumple.
+
+Thévenin y Norton son **herramientas de análisis**. La solución física es la rama añadida que aparece en `cambios`.
+
+### 7.2 Petición
+
+```json
+{
+  "netlist": "...",
+  "metodo": "sor",
+  "omega": null,
+  "tolerancia": 1e-8,
+  "max_iteraciones": 10000,
+  "limite_v": 4.0,
+  "terminales": {"a": 4, "b": null},
+  "alternativas": ["drenaje"],
+  "valores_ohm": [1000, 560, 470],
+  "limites": {"corriente_max_A": null, "potencia_max_W": null, "delta_v_max_V": null}
+}
+```
+
+| Campo | Obligatorio | Significado |
+| --- | --- | --- |
+| `netlist`, `metodo`, `tolerancia`, `max_iteraciones`, `limite_v` | sí | Iguales que en `POST /simular`. Se usan los **mismos** valores para la original y para todas las candidatas. |
+| `omega` | no | `null`: la Capa 4 sugiere ω. Si llega un número, es una selección manual. La respuesta registra el ω sugerido y el efectivo. |
+| `terminales.a` | no | Nodo 0-based. Por defecto, el nodo de mayor `|V|` de la simulación original. |
+| `terminales.b` | no | Nodo 0-based o `null` (GND). Orientación: `V_th = V_a − V_b`. |
+| `alternativas` | no | Subconjunto de `"drenaje"` (A, mínimo), `"interconexion"` (B) y `"topologia"` (C). Por defecto `["drenaje"]`. |
+| `valores_ohm` | no | Resistencias nominales que se van a probar. Si se omite, la Capa 5 propone valores a partir de `R_th` (§7.5). |
+| `limites.*` | no | Límites físicos de la ficha de aceptación de L. `null` significa que el criterio no se aplica y la respuesta lo indica. |
+
+Errores **422**, con el mismo formato que §2.1, además de los siguientes:
+
+| Campo | Se rechaza si |
+| --- | --- |
+| `terminales` | `a` o `b` están fuera de `0 … n−1`, o `a == b` |
+| `alternativas` | contiene un valor desconocido |
+| `valores_ohm` | algún valor es `≤ 0`, no es finito o la lista está vacía |
+| `limites.*` | algún valor no es `null` y es `≤ 0` o no finito |
+
+Un equivalente inválido (`R_th ≤ 0` o no convergente) **no** es un 422. Se informa en `equivalente.valido = false` y la generación continúa con los `valores_ohm` de la petición, si se enviaron.
+
+### 7.3 Respuesta
+
+```json
+{
+  "parametros": {
+    "metodo": "sor", "tolerancia": 1e-8, "max_iteraciones": 10000, "limite_v": 4.0,
+    "limites": {"corriente_max_A": null, "potencia_max_W": null, "delta_v_max_V": null}
+  },
+  "original": {
+    "netlist": "...",
+    "simulacion": { "...": "ver §7.4 Simulación" }
+  },
+  "nodos_criticos": [
+    {
+      "nodo": 4, "nodo_netlist": 5, "fila": 1, "columna": 1,
+      "potencial_V": 4.289, "porcentaje_limite": 107.2, "estado": "peligro", "color": "#EF4444",
+      "vecinos": [{"nodo": 1, "elemento": "R4", "ohmios": 1000.0, "delta_V": 0.701}],
+      "fugas": [{"elemento": "R17", "ohmios": 10000.0}],
+      "fuentes": ["V1"]
+    }
+  ],
+  "terminales": {"a": 4, "b": null, "a_netlist": 5, "b_netlist": 0, "orientacion": "V_a − V_b; b = null es GND"},
+  "equivalente": {
+    "valido": true, "vth_V": 4.289, "rth_ohm": 188.8, "i_norton_A": 0.02272, "r_norton_ohm": 188.8,
+    "convergio": true, "residual_max": 0.0, "motivo": null
+  },
+  "candidatas": [
+    {
+      "id": "A-470",
+      "tipo": "drenaje",
+      "cambios": [
+        {"accion": "agregar", "elemento": "R22", "linea": "R22 5 0 470",
+         "a": 4, "b": null, "ohmios_nominal": 470.0}
+      ],
+      "netlist": "...",
+      "estimacion": {"rd": 470.0, "vnuevo": 3.060, "corriente_rd": 0.00651, "potencia_rd": 0.01993, "reduccion_porcentual": 28.7},
+      "simulacion": { "...": "ver §7.4 Simulación" },
+      "rama": {"corriente_A": 0.00651, "potencia_W": 0.01993},
+      "comparacion": {"reduccion_max_porcentual": 28.7, "delta_max_potencial_V": -1.229},
+      "criterios": [
+        {"criterio": "convergencia", "cumple": true, "valor": true, "limite": null},
+        {"criterio": "residual", "cumple": true, "valor": 3.1e-9, "limite": 1e-6},
+        {"criterio": "sin_alerta_ni_peligro", "cumple": true, "valor": 0, "limite": 0},
+        {"criterio": "corriente_rama", "cumple": null, "valor": 0.00651, "limite": null},
+        {"criterio": "potencia_rama", "cumple": null, "valor": 0.01993, "limite": null},
+        {"criterio": "delta_v_vecinos", "cumple": null, "valor": 0.500, "limite": null}
+      ],
+      "aceptada": true,
+      "motivo_rechazo": null
+    }
+  ],
+  "recomendada": "A-470",
+  "resultado": "solucion_encontrada",
+  "razon_seleccion": "Única candidata con 0 nodos en alerta o peligro; es un solo cambio (una rama a GND).",
+  "advertencias": [
+    "El semáforo por potencial nodal es un criterio didáctico; no certifica tensión de paso ni de contacto.",
+    "Los límites de corriente, potencia y ΔV no se evaluaron porque no se definieron."
+  ]
+}
+```
+
+Las cifras del ejemplo provienen de la guía del Sprint 3 (p. 6) y de las pruebas del PR #20. **No son una respuesta real del endpoint.** `rth_ohm` e `i_norton_A` se despejaron de esas cifras (`3.060 = 4.289 · 470 / (R_th + 470)`) y todavía hay que confirmarlos con `equivalente_thevenin`. Los nombres de elementos (`R4`, `R17`) son ilustrativos. Los valores de `residual_max` también son ilustrativos.
+
+### 7.4 Bloques y responsables
+
+**Simulación** (`original.simulacion` y `candidatas[].simulacion`). Es el mismo bloque en los dos casos, para que la vista dibuje los dos mapas con una sola función:
+
+| Campo | Tipo | Origen |
+| --- | --- | --- |
+| `potenciales` | `list[float]` | Capa 4 |
+| `nodos`, `veredicto` | igual que `POST /simular` | Capa 5 (`semaforo.py`) |
+| `max_potencial_V` | `float` | Capa 5: `max(|V|)` |
+| `max_diferencia_vecinos_V` | `float` | Capa 5, a partir de `estructura.enlaces` |
+| `corriente_fuente_A` | `float \| null` | Capa 5: `(V_fuente − V_nodo) / R_serie`. Es `null` si hay más de una fuente. |
+| `convergio`, `iteraciones`, `trabajo_equivalente`, `residual_max`, `tiempo_s` | igual que `POST /simular` | Capa 4 |
+| `omega_sugerido`, `omega_efectivo` | `float \| null` | Capa 4 (`seleccion_omega`). `null` en Jacobi y Gauss-Seidel. |
+
+**Resto de la respuesta:**
+
+| Bloque | Produce | Notas |
+| --- | --- | --- |
+| `parametros` | Capa 2 | Es el umbral común. No cambia entre la original y las candidatas. |
+| `nodos_criticos` | Capa 5 | Nodos en `alerta` o `peligro`, ordenados por `|V|` descendente. `fila` y `columna` son `null` si la netlist no declara `.malla`. |
+| `equivalente` | Capa 4 (`equivalente_thevenin`) | Se renombra con unidades: `vth` → `vth_V`, `rth` → `rth_ohm`, etc. |
+| `candidatas[].cambios`, `netlist` | Capa 3 | La netlist original nunca se modifica. Cada rama nueva recibe el siguiente nombre libre `R<n>`. |
+| `candidatas[].estimacion` | Capa 4 (`estimar_rama`) | Es una estimación local. **No** sirve para aceptar una candidata. |
+| `candidatas[].simulacion` | Capa 4 sobre la netlist candidata | La candidata se acepta o se rechaza con esta verificación de la malla completa. |
+| `rama`, `comparacion`, `criterios`, `aceptada`, `motivo_rechazo` | Capa 5 | Se calculan a partir de `simulacion`, no de `estimacion`. |
+| `recomendada`, `resultado`, `razon_seleccion` | Capa 5 | `resultado` puede ser `"solucion_encontrada"` o `"sin_solucion"`. |
+| `advertencias` | Capa 5 | Textos fijos más los criterios que no se aplicaron. |
+
+**Valores nominales y calculados.** Los valores nominales son los que el usuario o el generador escriben en la netlist: `ohmios_nominal`, `linea` y `valores_ohm`. Los calculados son las lecturas de la simulación: `simulacion`, `rama` y `estimacion`. La interfaz los muestra en columnas separadas.
+
+### 7.5 Reglas de generación y selección (propuesta)
+
+- **Drenaje (A).** Se agrega una rama entre `a` y GND, o entre `a` y `b` si se dio `b`. Si no llegan `valores_ohm`, se toma el `V_objetivo` justo por debajo del umbral de alerta (`0.8 · limite_v`) y se despeja `R_d = R_th · V_obj / (V_th − V_obj)`. Luego se prueba ese valor y los comerciales E12 vecinos.
+- **Aceptación.** Una candidata se acepta si converge, si `residual_max ≤ 1e-6` (umbral por acordar), si tiene 0 nodos en `alerta` o `peligro`, y si cumple cada límite físico que no sea `null`. Un criterio con `limite: null` lleva `cumple: null` y no bloquea la aceptación.
+- **Selección.** Entre las candidatas aceptadas, se elige la de menos `cambios`. Si empatan, la de **mayor** resistencia nominal, porque es la que menos corriente y potencia exige a la rama nueva. Si persiste el empate, la de menor `max_potencial_V`.
+- **Sin solución.** Si ninguna candidata cumple, `recomendada` es `null`, `resultado` es `"sin_solucion"` y `razon_seleccion` explica qué criterio falló en la mejor de ellas. El umbral no se relaja.
+- **No convergencia.** Si una candidata no converge, `aceptada` es `false` con `motivo_rechazo: "no convergió"`. Nunca se presenta como válida.
+
+### 7.6 Puntos abiertos para acordar con L
+
+1. ¿Ruta `POST /solucion`, o una extensión de `/simular`?
+2. ¿Cuál es el umbral del residual (`1e-6` es la propuesta)? ¿Y cuáles son los límites de corriente, potencia y ΔV de la ficha de aceptación?
+3. ¿La candidata se verifica re-parseando la netlist (Capa 3 → Capa 4) o con `verificar_rama` del PR #20, que estampa la rama en `G`? La propuesta es la netlist, porque así la candidata se puede descargar y reproducir. `verificar_rama` quedaría como comprobación cruzada en las pruebas.
+4. ¿Las alternativas B y C entran en este sprint o quedan como ampliación?
+5. ¿Se incluye `estructura` completa en cada candidata? Pesa en mallas de 50×50. Lo propuesto es solo `cambios` + `netlist`.
+
+## 8. Documentos relacionados
 
 - [`arquitectura.md`](arquitectura.md): capas, módulos y flujo de datos.
 - [`formato_netlist.md`](formato_netlist.md): sintaxis de entrada.
