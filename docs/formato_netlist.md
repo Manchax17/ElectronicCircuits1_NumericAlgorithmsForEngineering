@@ -219,7 +219,16 @@ La netlist representa únicamente un circuito **resistivo, lineal y en estado es
 
 Para el análisis nodal, cada nodo es un punto discretizado de la malla y cada resistencia representa una conexión o una fuga al terreno de referencia.
 
-## 8. Documentos relacionados
+## 8. Importar y guardar desde la interfaz
+
+En la tarjeta «Entrada de Netlist» de la vista Inicio:
+
+- **Importar .net / .txt** lee un archivo de texto (máximo 1 MB, UTF-8; se ignora un BOM inicial) y lo valida con `POST /netlist` **antes** de reemplazar el circuito activo. Si es inválido, se muestra el mensaje del parser con su número de línea y el circuito actual se conserva. Si es válido, se actualizan el texto, la vista previa y el circuito virtual.
+- **Guardar .net** descarga la netlist vigente, es decir, la última validada. Si el texto se editó sin pulsar «Cargar Malla», el botón queda deshabilitado para no guardar una netlist sin validar. El archivo guardado se puede volver a importar sin cambios.
+
+[`datos/red_irregular.net`](../datos/red_irregular.net) es una red de 5 nodos sin `.malla` (un lazo, una rama colgante y fugas solo en algunos nodos) para probar el ciclo importar → guardar → reimportar.
+
+## 9. Documentos relacionados
 
 - [`contrato_api.md`](contrato_api.md): estructura de respuesta y ecuaciones nodales.
 - [`modelo_matematico.md`](modelo_matematico.md): construcción de `G·V = b`, Norton y Thévenin.
