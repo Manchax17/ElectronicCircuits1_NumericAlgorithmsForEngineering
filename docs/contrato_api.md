@@ -363,7 +363,7 @@ Un equivalente inválido (`R_th ≤ 0` o no convergente) **no** es un 422. Se in
   ],
   "terminales": {"a": 4, "b": null, "a_netlist": 5, "b_netlist": 0, "orientacion": "V_a − V_b; b = null es GND"},
   "equivalente": {
-    "valido": true, "vth_V": 4.289, "rth_ohm": 188.8, "i_norton_A": 0.02272, "r_norton_ohm": 188.8,
+    "valido": true, "vth_V": 4.289, "rth_ohm": 188.72, "i_norton_A": 0.02273, "r_norton_ohm": 188.72,
     "convergio": true, "residual_max": 0.0, "motivo": null
   },
   "candidatas": [
@@ -377,8 +377,11 @@ Un equivalente inválido (`R_th ≤ 0` o no convergente) **no** es un 422. Se in
       "netlist": "...",
       "estimacion": {"rd": 470.0, "vnuevo": 3.060, "corriente_rd": 0.00651, "potencia_rd": 0.01993, "reduccion_porcentual": 28.7},
       "simulacion": { "...": "ver §7.4 Simulación" },
-      "rama": {"corriente_A": 0.00651, "potencia_W": 0.01993},
-      "comparacion": {"reduccion_max_porcentual": 28.7, "delta_max_potencial_V": -1.229},
+      "rama": {
+        "corriente_A": 0.00651, "potencia_W": 0.01993,
+        "por_elemento": [{"elemento": "R22", "corriente_A": 0.00651, "potencia_W": 0.01993}]
+      },
+      "comparacion": {"reduccion_max_porcentual": 28.65, "delta_max_potencial_V": -1.229},
       "criterios": [
         {"criterio": "convergencia", "cumple": true, "valor": true, "limite": null},
         {"criterio": "residual", "cumple": true, "valor": 3.1e-9, "limite": 1e-6},
@@ -401,7 +404,7 @@ Un equivalente inválido (`R_th ≤ 0` o no convergente) **no** es un 422. Se in
 }
 ```
 
-Las cifras del ejemplo provienen de la guía del Sprint 3 (p. 6) y de las pruebas del PR #20. **No son una respuesta real del endpoint.** `rth_ohm` e `i_norton_A` se despejaron de esas cifras (`3.060 = 4.289 · 470 / (R_th + 470)`) y todavía hay que confirmarlos con `equivalente_thevenin`. Los nombres de elementos (`R4`, `R17`) son ilustrativos. Los valores de `residual_max` también son ilustrativos.
+Las cifras del ejemplo provienen de la guía del Sprint 3 (p. 6) y de las pruebas del PR #20. **No son una respuesta real del endpoint.** `rth_ohm` se calculó con el SOR existente, inyectando 1 A en el nodo 4 con las fuentes desactivadas (prueba de `test_capa5_solucion.py`, #24). Da 188,72 Ω, así que `i_norton_A = 4.289 / 188.72 ≈ 22,73 mA ≈ 5 V / 220 Ω`. Los nombres de elementos (`R4`, `R17`) son ilustrativos. Los valores de `residual_max` también son ilustrativos.
 
 ### 7.4 Bloques y responsables
 
@@ -427,7 +430,7 @@ Las cifras del ejemplo provienen de la guía del Sprint 3 (p. 6) y de las prueba
 | `candidatas[].cambios`, `netlist` | Capa 3 | La netlist original nunca se modifica. Cada rama nueva recibe el siguiente nombre libre `R<n>`. |
 | `candidatas[].estimacion` | Capa 4 (`estimar_rama`) | Es una estimación local. **No** sirve para aceptar una candidata. |
 | `candidatas[].simulacion` | Capa 4 sobre la netlist candidata | La candidata se acepta o se rechaza con esta verificación de la malla completa. |
-| `rama`, `comparacion`, `criterios`, `aceptada`, `motivo_rechazo` | Capa 5 | Se calculan a partir de `simulacion`, no de `estimacion`. |
+| `rama`, `comparacion`, `criterios`, `aceptada`, `motivo_rechazo` | Capa 5 | Se calculan a partir de `simulacion`, no de `estimacion`. `rama.corriente_A` y `rama.potencia_W` son los máximos entre las ramas nuevas; `rama.por_elemento` detalla cada una. |
 | `recomendada`, `resultado`, `razon_seleccion` | Capa 5 | `resultado` puede ser `"solucion_encontrada"` o `"sin_solucion"`. |
 | `advertencias` | Capa 5 | Textos fijos más los criterios que no se aplicaron. |
 
@@ -435,7 +438,7 @@ Las cifras del ejemplo provienen de la guía del Sprint 3 (p. 6) y de las prueba
 
 ### 7.5 Reglas de generación y selección (propuesta)
 
-- **Drenaje (A).** Se agrega una rama entre `a` y GND, o entre `a` y `b` si se dio `b`. Si no llegan `valores_ohm`, se toma el `V_objetivo` justo por debajo del umbral de alerta (`0.8 · limite_v`) y se despeja `R_d = R_th · V_obj / (V_th − V_obj)`. Luego se prueba ese valor y los comerciales E12 vecinos.
+- **Drenaje (A).** Se agrega una rama entre `a` y GND, o entre `a` y `b` si se dio `b`. Si no llegan `valores_ohm`, se toma `V_obj = 0.8 · limite_v` y se despeja `R_d = R_th · V_obj / (|V_th| − V_obj)`. Se prueban tres valores E12: el inmediatamente superior a `R_d`, el mayor que no supera `R_d` y el siguiente inferior. En la malla 3×3, `R_d ≈ 555 Ω`, lo que da 560, 470 y 390 Ω. Si el terminal ya está por debajo de `V_obj`, no se proponen valores.
 - **Aceptación.** Una candidata se acepta si converge, si `residual_max ≤ 1e-6` (umbral por acordar), si tiene 0 nodos en `alerta` o `peligro`, y si cumple cada límite físico que no sea `null`. Un criterio con `limite: null` lleva `cumple: null` y no bloquea la aceptación.
 - **Selección.** Entre las candidatas aceptadas, se elige la de menos `cambios`. Si empatan, la de **mayor** resistencia nominal, porque es la que menos corriente y potencia exige a la rama nueva. Si persiste el empate, la de menor `max_potencial_V`.
 - **Sin solución.** Si ninguna candidata cumple, `recomendada` es `null`, `resultado` es `"sin_solucion"` y `razon_seleccion` explica qué criterio falló en la mejor de ellas. El umbral no se relaja.
