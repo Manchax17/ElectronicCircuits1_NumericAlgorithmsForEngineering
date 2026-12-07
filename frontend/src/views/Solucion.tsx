@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CircuitoVirtual from '../components/CircuitoVirtual'
 import { IconoDescarga } from '../components/Iconos'
 import MapaCalor from '../components/MapaCalor'
 import Spinner from '../components/Spinner'
@@ -7,8 +8,10 @@ import { COLORES, ETIQUETAS, USA_OMEGA, formatoV } from '../semaforo'
 import { api, descargarTexto, ErrorApi } from '../services/api'
 import type { Solicitud } from '../solicitud'
 import type {
+  CambioNetlist,
   CandidataEvaluada,
   EstadoSemaforo,
+  Estructura,
   RespuestaSolucion,
   ResultadoSimulacion,
   SimulacionSolucion,
@@ -36,6 +39,29 @@ const mA = (a: number | null | undefined) => (a == null ? '—' : `${(a * 1000).
 const mW = (w: number | null | undefined) => (w == null ? '—' : `${(w * 1000).toFixed(2)} mW`)
 const pct = (p: number | null | undefined) => (p == null ? '—' : `${p.toFixed(1)} %`)
 const conteo = (s: SimulacionSolucion) => ESTADOS.map((e) => s.veredicto.conteo[e]).join(' / ')
+
+/**
+ * Estructura de la candidata para dibujarla: la original más las ramas de `cambios`
+ * (a GND → fuga, entre nodos → enlace). Solo reorganiza datos de la API; no calcula nada.
+ */
+function estructuraConCambios(original: Estructura, cambios: CambioNetlist[]): Estructura {
+  const agregados = cambios.filter((c) => c.accion === 'agregar')
+  return {
+    ...original,
+    enlaces: [
+      ...original.enlaces,
+      ...agregados
+        .filter((c) => c.b !== null)
+        .map((c) => ({ nombre: c.elemento, a: c.a, b: c.b as number, ohmios: c.ohmios_nominal, linea: 0 })),
+    ],
+    fugas: [
+      ...original.fugas,
+      ...agregados
+        .filter((c) => c.b === null)
+        .map((c) => ({ nombre: c.elemento, nodo: c.a, ohmios: c.ohmios_nominal, linea: 0 })),
+    ],
+  }
+}
 
 /**
  * Vista Solución (guía Sprint 3, 3.2): pide alternativas a POST /solucion y muestra
@@ -139,6 +165,7 @@ export default function Solucion({ solicitud, resultado }: Props) {
           <Diagnostico respuesta={respuesta} />
           <Equivalentes respuesta={respuesta} />
           <Mapas solicitud={solicitud} respuesta={respuesta} candidata={candidata} />
+          {candidata && <BancoCandidata solicitud={solicitud} candidata={candidata} />}
           {candidata && <TablaComparacion respuesta={respuesta} candidata={candidata} />}
           <Candidatas respuesta={respuesta} seleccion={seleccion} onSeleccionar={setSeleccion} />
           {candidata && <Criterios candidata={candidata} />}
@@ -298,6 +325,28 @@ function Mapas({
           )}
         </figure>
       </div>
+    </section>
+  )
+}
+
+function BancoCandidata({ solicitud, candidata }: { solicitud: Solicitud; candidata: CandidataEvaluada }) {
+  const [abierto, setAbierto] = useState(false)
+  const n = candidata.simulacion.potenciales.length
+  if (solicitud.estructura.n !== n) return null
+  const estructura = estructuraConCambios(solicitud.estructura, candidata.cambios)
+  return (
+    <section>
+      <h3 className="subtitulo">Banco virtual · {candidata.id}</h3>
+      <details onToggle={(e) => setAbierto(e.currentTarget.open)}>
+        <summary>Ver el circuito modificado ({candidata.cambios.map((c) => c.linea).join(', ')})</summary>
+        {abierto && (
+          <CircuitoVirtual
+            estructura={estructura}
+            potenciales={candidata.simulacion.convergio ? candidata.simulacion.potenciales : null}
+            resaltados={candidata.cambios.map((c) => c.elemento)}
+          />
+        )}
+      </details>
     </section>
   )
 }
