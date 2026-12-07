@@ -144,6 +144,8 @@ npm run dev
 
 ### 8.3 Uso básico
 
+La guía completa, con la solución, la validación, los casos y la lista de pruebas de interfaz, está en [`docs/manual_usuario.md`](docs/manual_usuario.md).
+
 1. En **Contexto** se explica el problema físico.
 2. En **Inicio** elija una plantilla (3×3, 10×10, 20×20 o 50×50) o edite/cargue una netlist.
 3. Configure método, tolerancia, máximo de iteraciones y, cuando corresponda, ω.
@@ -209,6 +211,7 @@ main                  # versiones estables
 
 | Documento | Contenido |
 | --- | --- |
+| [`docs/manual_usuario.md`](docs/manual_usuario.md) | Manual de usuario: puesta en marcha, uso de cada vista, problemas frecuentes y pruebas de interfaz. |
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Arquitectura de cinco capas, módulos, flujo de datos, desacoplamiento y representación dispersa. |
 | [`docs/contrato_api.md`](docs/contrato_api.md) | Endpoints, payloads, errores 422, formato disperso, ecuaciones y trayectorias. |
 | [`docs/formato_netlist.md`](docs/formato_netlist.md) | Sintaxis de netlist, fuentes, `.malla`, validaciones y mallas sintéticas. |
