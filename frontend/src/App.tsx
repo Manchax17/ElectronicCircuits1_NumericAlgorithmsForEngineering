@@ -6,8 +6,13 @@ import type { ParametrosServidor } from './tipos'
 import Contexto from './views/Contexto'
 import Inicio, { type EstadoInicio } from './views/Inicio'
 import Simulacion from './views/Simulacion'
+import Validacion from './views/Validacion/Validacion'
 
-const RUTAS: Record<string, Vista> = { '#/contexto': 'contexto', '#/simulacion': 'simulacion' }
+const RUTAS: Record<string, Vista> = {
+  '#/contexto': 'contexto',
+  '#/simulacion': 'simulacion',
+  '#/validacion': 'validacion',
+}
 
 function vistaDesdeHash(): Vista {
   return RUTAS[window.location.hash] ?? 'inicio'
@@ -84,6 +89,7 @@ export default function App() {
         />
       )}
       {vistaEfectiva === 'simulacion' && solicitud && <Simulacion solicitud={solicitud} onNueva={() => irA('inicio')} />}
+      {vistaEfectiva === 'validacion' && <Validacion servidor={servidor} errorConexion={errorConexion} />}
     </>
   )
 }
