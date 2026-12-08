@@ -614,8 +614,18 @@ input[type='range']:disabled {
 /* --- Comparación --- */
 .comparacion {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 1.5rem;
+}
+
+.comparacion__tabla {
+  overflow-x: auto;
+}
+
+.comparacion__tabla .tabla th,
+.comparacion__tabla .tabla td {
+  padding: 0.6rem 0.55rem;
+  font-size: 0.93rem;
 }
 
 .comparacion h3 {
@@ -665,6 +675,10 @@ input[type='range']:disabled {
   padding: 0.5rem;
   border: 1px solid var(--borde);
   border-radius: 8px;
+}
+
+.grafica__descarga {
+  margin-top: 0.6rem;
 }
 
 .conclusion {
