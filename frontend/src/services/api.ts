@@ -7,6 +7,7 @@ import type {
   ParametrosServidor,
   PeticionSolucion,
   RespuestaSolucion,
+  RespuestaValidacion,
   ResultadoComparacion,
   ResultadoSimulacion,
 } from '../tipos'
@@ -75,6 +76,8 @@ export const api = {
   comparar: (cuerpo: CuerpoSolver) => pedir<ResultadoComparacion>('/comparar', cuerpo),
   /** Borrador del contrato (§7): mientras Capa 2 no lo exponga, responde 404. */
   solucion: (cuerpo: PeticionSolucion) => pedir<RespuestaSolucion>('/solucion', cuerpo),
+  validacion: (cuerpo: CuerpoSolver & { metodo: ClaveMetodo; mediciones_csv: string }) =>
+    pedir<RespuestaValidacion>('/validacion', cuerpo),
   exportarCsv: (r: ResultadoSimulacion) =>
     pedir<string>('/exportar', {
       potenciales: r.potenciales,

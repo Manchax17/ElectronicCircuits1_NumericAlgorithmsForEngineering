@@ -1,6 +1,6 @@
 import { IconoLogo } from './Iconos'
 
-export type Vista = 'contexto' | 'inicio' | 'simulacion' | 'casos'
+export type Vista = 'contexto' | 'inicio' | 'simulacion' | 'casos' | 'validacion'
 
 interface Props {
   vista: Vista
@@ -40,6 +40,12 @@ export default function Encabezado({ vista, irA }: Props) {
               onClick={() => irA('casos')}
             >
               Casos
+            </button>
+            <button
+              className={`encabezado__enlace ${vista === 'validacion' ? 'es-activo' : ''}`}
+              onClick={() => irA('validacion')}
+            >
+              Validación
             </button>
           </>
         )}

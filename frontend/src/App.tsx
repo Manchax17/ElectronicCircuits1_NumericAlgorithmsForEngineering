@@ -7,10 +7,12 @@ import CasosReales from './views/CasosReales/CasosReales'
 import Contexto from './views/Contexto'
 import Inicio, { type EstadoInicio } from './views/Inicio'
 import Simulacion from './views/Simulacion'
+import Validacion from './views/Validacion/Validacion'
 
 const RUTAS: Record<string, Vista> = {
   '#/contexto': 'contexto',
   '#/simulacion': 'simulacion',
+  '#/validacion': 'validacion',
   '#/casos': 'casos',
 }
 
@@ -96,6 +98,7 @@ export default function App() {
         />
       )}
       {vistaEfectiva === 'simulacion' && solicitud && <Simulacion solicitud={solicitud} onNueva={() => irA('inicio')} />}
+      {vistaEfectiva === 'validacion' && <Validacion servidor={servidor} errorConexion={errorConexion} />}
       {vistaEfectiva === 'casos' && (
         <CasosReales servidor={servidor} errorConexion={errorConexion} onSimular={simularCaso} />
       )}

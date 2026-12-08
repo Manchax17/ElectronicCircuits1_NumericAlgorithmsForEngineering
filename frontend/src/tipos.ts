@@ -126,6 +126,47 @@ export interface ParametrosSolver {
   limite_v: string
 }
 
+// --- Validación física (POST /validacion, docs/formato_mediciones.md) ---
+
+export type EstadoValidacion = 'pendiente' | 'parcial' | 'completa'
+
+export interface FilaValidacion {
+  nodo: number
+  simulado_V: number
+  medido_V: number | null
+  error_V: number | null
+  error_abs_V: number | null
+  error_rel_pct: number | null
+  relativo_omitido: boolean
+  observacion: string
+}
+
+export interface ResumenValidacion {
+  n_nodos: number
+  n_medidos: number
+  nodos_sin_medicion: number[]
+  media_abs_V: number | null
+  max_abs_V: number | null
+  nodo_max_abs: number | null
+  media_error_firmado_V: number | null
+  media_rel_pct: number | null
+  max_rel_pct: number | null
+  nodo_max_rel: number | null
+  n_relativos_omitidos: number
+  umbral_relativo_V: number
+}
+
+export interface ComparacionMediciones {
+  estado: EstadoValidacion
+  filas: FilaValidacion[]
+  resumen: ResumenValidacion
+}
+
+export interface RespuestaValidacion {
+  metadatos: Record<string, string>
+  comparacion: ComparacionMediciones
+}
+
 // ---------------------------------------------------------------------------
 // POST /solucion (borrador, docs/contrato_api.md §7). La interfaz no calcula
 // equivalentes, omega ni veredictos: solo muestra lo que devuelve la API.
