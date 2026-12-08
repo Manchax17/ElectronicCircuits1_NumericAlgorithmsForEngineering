@@ -364,7 +364,7 @@ En el sistema nodal:
 
 Esta operación es la que permite escribir `V1 5 0 5 220` en la netlist y construir `G·V = b` sin fuentes de tensión ideales. Está implementada en `backend/capa3_traduccion/constructor_sistema.py` y descrita en `backend/capa3_traduccion/netlist_reader.py`.
 
-### 9.5 Operación B: equivalente de una red completa desde dos terminales (pendiente)
+### 9.5 Operación B: equivalente de una red completa desde dos terminales
 
 Obtener el equivalente de Thévenin o Norton de **toda la red** vista desde dos terminales seleccionados es una funcionalidad distinta y **no implementada**.
 
@@ -384,7 +384,7 @@ Para un sistema resistivo lineal, estos cálculos pueden aprovechar la matriz de
 | Operación | Qué transforma | Estado |
 | --- | --- | --- |
 | A. Fuente \(V\) con \(R\) en serie → Norton local | Una sola fuente y su resistencia | Implementada |
-| B. Red completa desde dos terminales → Thévenin/Norton | Toda la red vista desde un par de terminales | Pendiente |
+| B. Red completa desde dos terminales → Thévenin/Norton | Toda la red vista desde un par de terminales | Implementada en `capa4_metodos/equivalentes.py` (PR #19). Falta exponerla por `POST /solucion`. |
 
 No deben confundirse. La operación A es parte de la construcción del sistema; la operación B es una herramienta de análisis para estudiar propuestas correctivas. Convertir una fuente a Norton no reduce el potencial de un nodo; para reducir potenciales hay que modificar el circuito (por ejemplo, añadir un camino resistivo a tierra).
 
@@ -429,7 +429,7 @@ El código actual **no** calcula ni certifica estas magnitudes. El semáforo cla
 - Los nodos son una discretización del terreno; no se modela la resistividad del suelo ni la geometría tridimensional.
 - Los umbrales del semáforo son didácticos y configurables; no son límites normativos.
 - El modelo no sustituye un estudio de puesta a tierra conforme a IEEE Std 80.
-- La obtención automática del equivalente de Thévenin/Norton de la red y la generación de propuestas correctivas están pendientes.
+- El equivalente de Thévenin/Norton de la red y la generación de propuestas correctivas están implementados en las capas 3, 4 y 5, pero la API todavía no los expone: falta la ruta `POST /solucion` de la Capa 2.
 
 ## 13. Referencias
 
