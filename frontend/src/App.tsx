@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import Encabezado, { type Vista } from './components/Encabezado'
 import { api, ErrorApi } from './services/api'
 import type { Solicitud } from './solicitud'
-import type { ParametrosServidor } from './tipos'
+import type { Estructura, ParametrosServidor } from './tipos'
+import CasosReales from './views/CasosReales/CasosReales'
 import Contexto from './views/Contexto'
 import Inicio, { type EstadoInicio } from './views/Inicio'
 import Simulacion from './views/Simulacion'
@@ -12,6 +13,7 @@ const RUTAS: Record<string, Vista> = {
   '#/contexto': 'contexto',
   '#/simulacion': 'simulacion',
   '#/validacion': 'validacion',
+  '#/casos': 'casos',
 }
 
 function vistaDesdeHash(): Vista {
@@ -75,6 +77,13 @@ export default function App() {
     irA('simulacion')
   }
 
+  // Un caso de estudio se abre en Simulación con su netlist y los parámetros actuales del Inicio
+  // (el circuito del Inicio no cambia).
+  const simularCaso = (netlist: string, estructura: Estructura) => {
+    setSolicitud({ id: Date.now(), netlist, estructura, parametros: inicio.parametros })
+    irA('simulacion')
+  }
+
   return (
     <>
       <Encabezado vista={vistaEfectiva} irA={irA} />
@@ -90,6 +99,9 @@ export default function App() {
       )}
       {vistaEfectiva === 'simulacion' && solicitud && <Simulacion solicitud={solicitud} onNueva={() => irA('inicio')} />}
       {vistaEfectiva === 'validacion' && <Validacion servidor={servidor} errorConexion={errorConexion} />}
+      {vistaEfectiva === 'casos' && (
+        <CasosReales servidor={servidor} errorConexion={errorConexion} onSimular={simularCaso} />
+      )}
     </>
   )
 }

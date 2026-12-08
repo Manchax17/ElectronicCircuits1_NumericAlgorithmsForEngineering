@@ -1,13 +1,29 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import CircuitoVirtual from '../components/CircuitoVirtual'
-import { IconoAjustes, IconoDocumento, IconoMalla } from '../components/Iconos'
+import { IconoAjustes, IconoDescarga, IconoDocumento, IconoMalla } from '../components/Iconos'
 import MapaCalor from '../components/MapaCalor'
 import PanelControl, { validarParametros } from '../components/PanelControl'
 import Spinner from '../components/Spinner'
 import Tarjeta from '../components/Tarjeta'
 import { formatoOhm } from '../components/VisorNetlist'
-import { api, ErrorApi } from '../services/api'
+import { api, descargarTexto, ErrorApi } from '../services/api'
 import type { ErrorCampo, Estructura, ParametrosServidor, ParametrosSolver } from '../tipos'
+
+/** Tamaño máximo de un archivo de netlist importado (una 50×50 ocupa unos 120 kB). */
+const MAX_BYTES_NETLIST = 1_000_000
+
+/** Nombre sugerido al guardar: el del archivo importado o uno según la malla. */
+function nombreArchivo(estructura: Estructura, importado: string | null): string {
+  if (importado) return importado.replace(/\.(txt|net)$/i, '') + '.net'
+  const malla = estructura.filas ? `${estructura.filas}x${estructura.columnas}` : `${estructura.n}nodos`
+  return `malla_${malla}.net`
+}
+
+/** Mensaje de error con la línea cuando el backend la informa y el texto no la incluye ya. */
+function mensajeConLinea(error: ErrorCampo): string {
+  if (error.linea == null || /^L[ií]nea \d+/.test(error.mensaje)) return error.mensaje
+  return `Línea ${error.linea}: ${error.mensaje}`
+}
 
 export interface EstadoInicio {
   netlist: string
@@ -28,8 +44,11 @@ interface Props {
 }
 
 export default function Inicio({ estado, setEstado, servidor, errorConexion, onIniciar }: Props) {
-  const [cargando, setCargando] = useState<'generar' | 'cargar' | null>(null)
+  const [cargando, setCargando] = useState<'generar' | 'cargar' | 'importar' | null>(null)
   const [errorNetlist, setErrorNetlist] = useState<ErrorCampo | null>(null)
+  const [archivoImportado, setArchivoImportado] = useState<string | null>(null)
+  const [avisoImportacion, setAvisoImportacion] = useState<string | null>(null)
+  const entradaArchivo = useRef<HTMLInputElement>(null)
   const [erroresServidor, setErroresServidor] = useState<Record<string, string>>({})
   const [circuitoAbierto, setCircuitoAbierto] = useState(false)
 
@@ -61,6 +80,8 @@ export default function Inicio({ estado, setEstado, servidor, errorConexion, onI
     try {
       const malla = await api.malla(filas, columnas, nodo)
       setEstado({ netlist: malla.netlist, netlistCargada: malla.netlist, estructura: malla.estructura })
+      setArchivoImportado(null)
+      setAvisoImportacion(null)
     } catch (e) {
       manejarError(e)
     } finally {
@@ -80,6 +101,52 @@ export default function Inicio({ estado, setEstado, servidor, errorConexion, onI
     } finally {
       setCargando(null)
     }
+  }
+
+  /** Lee el archivo, lo valida con POST /netlist y solo entonces reemplaza el circuito activo. */
+  const importar = async (archivo: File) => {
+    setErrorNetlist(null)
+    setErroresServidor({})
+    setAvisoImportacion(null)
+    if (!/\.(net|txt)$/i.test(archivo.name)) {
+      setErrorNetlist({ campo: 'archivo', mensaje: `«${archivo.name}» no es un archivo .net ni .txt.` })
+      return
+    }
+    if (archivo.size > MAX_BYTES_NETLIST) {
+      setErrorNetlist({ campo: 'archivo', mensaje: `«${archivo.name}» supera 1 MB; no parece una netlist.` })
+      return
+    }
+    setCargando('importar')
+    try {
+      const texto = (await archivo.text()).replace(/^﻿/, '')
+      if (!texto.trim()) {
+        setErrorNetlist({ campo: 'archivo', mensaje: `«${archivo.name}» está vacío.` })
+        return
+      }
+      const nueva = await api.netlist(texto)
+      setEstado({ netlist: texto, netlistCargada: texto, estructura: nueva })
+      setArchivoImportado(archivo.name)
+      setAvisoImportacion(`Se importó «${archivo.name}»: ${nueva.n} nodos.`)
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 422) {
+        const error = e.errores.find((x) => x.campo === 'netlist') ?? { campo: 'netlist', mensaje: e.message }
+        setErrorNetlist({
+          campo: 'archivo', // el texto activo sigue siendo válido: no se marca el textarea
+          linea: null, // la línea ya va dentro del mensaje
+          mensaje: `«${archivo.name}» no es válido; se conserva el circuito actual. ${mensajeConLinea(error)}`,
+        })
+      } else {
+        manejarError(e)
+      }
+    } finally {
+      setCargando(null)
+    }
+  }
+
+  const guardar = () => {
+    if (!estructura || !estado.netlistCargada) return
+    const texto = estado.netlistCargada.endsWith('\n') ? estado.netlistCargada : estado.netlistCargada + '\n'
+    descargarTexto(texto, nombreArchivo(estructura, archivoImportado), 'text/plain;charset=utf-8')
   }
 
   const fuente = estructura?.fuentes[0]
@@ -139,7 +206,37 @@ export default function Inicio({ estado, setEstado, servidor, errorConexion, onI
               {cargando === 'cargar' ? <Spinner /> : null} Cargar Malla
             </button>
           </div>
-          {errorNetlist && <p className="campo__error">{errorNetlist.mensaje}</p>}
+          <div className="archivo-netlist">
+            <input
+              ref={entradaArchivo}
+              type="file"
+              accept=".net,.txt,text/plain"
+              hidden
+              aria-label="Archivo de netlist"
+              onChange={(e) => {
+                const archivo = e.target.files?.[0]
+                e.target.value = '' // permite volver a importar el mismo archivo
+                if (archivo) void importar(archivo)
+              }}
+            />
+            <button
+              className="boton boton--secundario"
+              onClick={() => entradaArchivo.current?.click()}
+              disabled={cargando !== null}
+            >
+              {cargando === 'importar' ? <Spinner /> : <IconoDocumento />} Importar .net / .txt
+            </button>
+            <button
+              className="boton boton--secundario"
+              onClick={guardar}
+              disabled={!estructura || desactualizada || cargando !== null}
+              title={desactualizada ? 'Cargue la netlist actual antes de guardarla' : 'Guardar la netlist vigente (.net)'}
+            >
+              <IconoDescarga /> Guardar .net
+            </button>
+          </div>
+          {errorNetlist && <p className="campo__error">{mensajeConLinea(errorNetlist)}</p>}
+          {avisoImportacion && !errorNetlist && <p className="ayuda">{avisoImportacion}</p>}
           <p className="ayuda">
             Formato: <code>R&lt;id&gt; a b ohmios</code>, <code>V&lt;id&gt; + − voltios ohmios_serie</code>, nodo 0 =
             tierra. La netlist numera los nodos desde 1; la aplicación los muestra en 0-based.

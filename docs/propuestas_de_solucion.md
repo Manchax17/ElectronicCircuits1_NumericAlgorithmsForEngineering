@@ -171,7 +171,7 @@ Este ejemplo muestra que una modificación resistiva puede reducir el potencial 
 | Equivalente de Thévenin de la red | No implementado. |
 | Equivalente de Norton de la red | No implementado. |
 | Generación de propuestas | No implementado. |
-| Netlist modificada | El parser y el generador existen; falta la generación automática de alternativas. |
+| Netlist modificada | Implementado en `capa3_traduccion/candidatas.py`: drenaje (A) e interconexión (B) por una rama resistiva, con la original intacta, cambio registrado y validación con `leer_netlist`. Falta conectarlo al endpoint. |
 | Simulación de alternativas | Los solvers existen; falta la orquestación automática. |
 | Comparación original/modificada | No implementada como endpoint ni como vista. |
 | Visualización de soluciones | No implementada; solo existen mockups y directorios vacíos. |

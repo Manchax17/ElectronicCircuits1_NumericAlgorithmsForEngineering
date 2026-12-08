@@ -167,6 +167,121 @@ export interface RespuestaValidacion {
   comparacion: ComparacionMediciones
 }
 
+// ---------------------------------------------------------------------------
+// POST /solucion (borrador, docs/contrato_api.md §7). La interfaz no calcula
+// equivalentes, omega ni veredictos: solo muestra lo que devuelve la API.
+// ---------------------------------------------------------------------------
+
+export type TipoAlternativa = 'drenaje' | 'interconexion' | 'topologia'
+
+export interface LimitesFisicos {
+  corriente_max_A: number | null
+  potencia_max_W: number | null
+  delta_v_max_V: number | null
+}
+
+export interface PeticionSolucion {
+  netlist: string
+  metodo: ClaveMetodo
+  omega: number | null
+  tolerancia: number
+  max_iteraciones: number
+  limite_v: number
+  terminales?: { a: number; b: number | null }
+  alternativas?: TipoAlternativa[]
+  valores_ohm?: number[]
+  limites?: LimitesFisicos
+}
+
+/** Bloque común a la malla original y a cada candidata (§7.4). */
+export interface SimulacionSolucion {
+  potenciales: number[]
+  nodos: NodoClasificado[]
+  veredicto: Veredicto
+  max_potencial_V: number
+  max_diferencia_vecinos_V: number
+  corriente_fuente_A: number | null
+  convergio: boolean
+  iteraciones: number
+  trabajo_equivalente?: number
+  residual_max: number
+  tiempo_s?: number
+  omega_sugerido?: number | null
+  omega_efectivo?: number | null
+}
+
+export interface NodoCritico {
+  nodo: number
+  nodo_netlist: number
+  fila: number | null
+  columna: number | null
+  potencial_V: number
+  porcentaje_limite: number
+  estado: EstadoSemaforo
+  color: string
+  vecinos: { nodo: number; elemento: string; ohmios: number; delta_V: number }[]
+  fugas: { elemento: string; ohmios: number }[]
+  fuentes: string[]
+}
+
+export interface EquivalenteRed {
+  valido: boolean
+  vth_V: number | null
+  rth_ohm: number | null
+  i_norton_A: number | null
+  r_norton_ohm: number | null
+  convergio: boolean
+  residual_max: number | null
+  motivo: string | null
+}
+
+export interface CambioNetlist {
+  accion: string
+  elemento: string
+  linea: string
+  a: number
+  b: number | null
+  ohmios_nominal: number
+}
+
+export interface CriterioAceptacion {
+  criterio: string
+  cumple: boolean | null
+  valor: number | boolean
+  limite: number | null
+}
+
+export interface CandidataEvaluada {
+  id: string
+  tipo: TipoAlternativa
+  netlist: string
+  cambios: CambioNetlist[]
+  estimacion?: { rd: number; vnuevo: number; corriente_rd: number; potencia_rd: number; reduccion_porcentual: number | null }
+  simulacion: SimulacionSolucion
+  rama: {
+    corriente_A: number
+    potencia_W: number
+    por_elemento?: { elemento: string; corriente_A: number; potencia_W: number }[]
+  }
+  comparacion: { reduccion_max_porcentual: number | null; delta_max_potencial_V: number }
+  criterios: CriterioAceptacion[]
+  aceptada: boolean
+  motivo_rechazo: string | null
+}
+
+export interface RespuestaSolucion {
+  parametros: { metodo: ClaveMetodo; tolerancia: number; max_iteraciones: number; limite_v: number; limites: LimitesFisicos }
+  original: { netlist: string; simulacion: SimulacionSolucion }
+  nodos_criticos: NodoCritico[]
+  terminales: { a: number; b: number | null; a_netlist: number; b_netlist: number; orientacion: string }
+  equivalente: EquivalenteRed
+  candidatas: CandidataEvaluada[]
+  recomendada: string | null
+  resultado: 'solucion_encontrada' | 'sin_solucion'
+  razon_seleccion: string
+  advertencias: string[]
+}
+
 export interface ErrorCampo {
   campo: string
   mensaje: string

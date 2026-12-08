@@ -72,7 +72,21 @@ function Pad({ x, y }: Punto) {
   )
 }
 
-export default function CircuitoVirtual({ estructura, potenciales }: { estructura: Estructura; potenciales?: number[] | null }) {
+/** Separación horizontal entre fugas a GND de un mismo nodo, para que no se superpongan. */
+const PASO_FUGA = 46
+
+export default function CircuitoVirtual({
+  estructura,
+  potenciales,
+  resaltados = [],
+}: {
+  estructura: Estructura
+  potenciales?: number[] | null
+  /** Nombres de las ramas añadidas por una candidata (vista Solución); se marcan en morado. */
+  resaltados?: string[]
+}) {
+  const nuevas = new Set(resaltados.map((n) => n.toUpperCase()))
+  const esNueva = (nombre: string) => nuevas.has(nombre.toUpperCase())
   const [zoom, setZoom] = useState(100)
   const [activo, setActivo] = useState<{ clave: string; x: number; y: number; elemento: Element } | null>(null)
   const tooltipId = useId()
@@ -128,13 +142,14 @@ export default function CircuitoVirtual({ estructura, potenciales }: { estructur
   const link = esMontaje3x3(estructura) ? enlaceTinkercad(import.meta.env.VITE_TINKERCAD_3X3_URL) : null
   const terminal = (nodo: number | null) => nodo === null ? 'GND' : `Nodo ${nodo}`
   const detalles: Record<string, string> = {}
+  const marcaNueva = (nombre: string) => (esNueva(nombre) ? ' · rama nueva de la candidata' : '')
   estructura.enlaces.forEach((r, i) => {
     const a = voltaje(r.a), b = voltaje(r.b)
-    detalles[`e${i}`] = detalleResistencia(r.nombre, r.ohmios) + (a !== undefined && b !== undefined ? ` · ΔV = V(${r.a}) − V(${r.b}) = ${firmado(a - b)}` : '')
+    detalles[`e${i}`] = detalleResistencia(r.nombre, r.ohmios) + (a !== undefined && b !== undefined ? ` · ΔV = V(${r.a}) − V(${r.b}) = ${firmado(a - b)}` : '') + marcaNueva(r.nombre)
   })
   estructura.fugas.forEach((r, i) => {
     const v = voltaje(r.nodo)
-    detalles[`f${i}`] = detalleResistencia(r.nombre, r.ohmios) + (v !== undefined ? ` · ΔV = V(${r.nodo}) − V(GND) = ${firmado(v)}` : '')
+    detalles[`f${i}`] = detalleResistencia(r.nombre, r.ohmios) + (v !== undefined ? ` · ΔV = V(${r.nodo}) − V(GND) = ${firmado(v)}` : '') + marcaNueva(r.nombre)
   })
   estructura.fuentes.forEach((f, i) => {
     if (f.ohmios_serie !== null) detalles[`s${i}`] = detalleResistencia('Serie', f.ohmios_serie)
@@ -157,6 +172,11 @@ export default function CircuitoVirtual({ estructura, potenciales }: { estructur
       </p>
       <p className="circuito__leyenda">● Contacto de cobre &nbsp; · &nbsp; GND: terminales de tierra comunes &nbsp; · &nbsp; Nodos 0-based</p>
       <p className="circuito__leyenda">Pase el cursor, use Tab o toque un componente para ver su lectura.</p>
+      {nuevas.size > 0 && (
+        <p className="circuito__leyenda">
+          <span className="circuito__muestra-nueva" /> Rama nueva de la candidata: {resaltados.join(', ')}.
+        </p>
+      )}
       {potenciales && <p className="circuito__leyenda">LED rojos visuales: potencial calculado relativo a GND; brillo según |V| de 0 a 5 V, no indica riesgo. Consulte el mapa de riesgo.</p>}
       {link && <p><a href={link} target="_blank" rel="noopener noreferrer">Abrir ejemplo 3×3 en Tinkercad (pestaña nueva)</a></p>}
       <div className="circuito__instrumentos" aria-label="Fuentes conectadas">
@@ -187,17 +207,25 @@ export default function CircuitoVirtual({ estructura, potenciales }: { estructur
           <Materiales id={material} />
           <rect width={ancho} height={alto} rx="12" fill={`url(#${material}-perforaciones)`} />
           {estructura.enlaces.map((r, i) => pos[r.a] && pos[r.b] && (
-            <g key={`e${i}`} data-enlace={r.nombre} data-a={r.a} data-b={r.b}>
+            <g key={`e${i}`} data-enlace={r.nombre} data-a={r.a} data-b={r.b} data-nueva={esNueva(r.nombre) || undefined}>
+              {esNueva(r.nombre) && (
+                <line x1={pos[r.a].x} y1={pos[r.a].y} x2={pos[r.b].x} y2={pos[r.b].y} className="circuito__halo" />
+              )}
               <Resistencia a={pos[r.a]} b={pos[r.b]} nombre={r.nombre} ohmios={r.ohmios} material={material} inspeccion={inspeccion(`e${i}`)} />
             </g>
           ))}
           {estructura.fugas.map((r, i) => {
             const p = pos[r.nodo]
             if (!p) return null
-            const inicio = { x: p.x + 52, y: p.y + 20 }
+            // Varias fugas en el mismo nodo (p. ej. la fuga original y un drenaje nuevo) se dibujan en paralelo.
+            const orden = estructura.fugas.slice(0, i).filter((f) => f.nodo === r.nodo).length
+            const inicio = { x: p.x + 52 + orden * PASO_FUGA, y: p.y + 20 }
             const fin = { x: inicio.x, y: p.y + 90 }
             return (
-              <g key={`f${i}`} data-fuga={r.nombre} data-nodo-x={p.x} data-resistencia-x={inicio.x}>
+              <g key={`f${i}`} data-fuga={r.nombre} data-nodo-x={p.x} data-resistencia-x={inicio.x} data-nueva={esNueva(r.nombre) || undefined}>
+                {esNueva(r.nombre) && (
+                  <path d={`M ${p.x} ${p.y} l 20 20 H ${inicio.x} V ${fin.y}`} className="circuito__halo" />
+                )}
                 <path d={`M ${p.x} ${p.y} l 20 20 H ${inicio.x}`} fill="none" stroke={`url(#${material}-pata)`} strokeWidth="4" />
                 <Pad {...inicio} />
                 <Resistencia a={inicio} b={fin} nombre={r.nombre} ohmios={r.ohmios} material={material} inspeccion={inspeccion(`f${i}`)} />

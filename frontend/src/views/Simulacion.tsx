@@ -3,6 +3,7 @@ import {
   IconoBarras,
   IconoCalculadora,
   IconoCandado,
+  IconoCheck,
   IconoDescarga,
   IconoReiniciar,
 } from '../components/Iconos'
@@ -17,6 +18,7 @@ import { api, descargarTexto, ErrorApi } from '../services/api'
 import { cuerpoSolver, type Solicitud } from '../solicitud'
 import type { EstadoSemaforo, ResultadoSimulacion } from '../tipos'
 import Comparacion from './Comparacion'
+import Solucion from './Solucion'
 
 interface Props {
   solicitud: Solicitud
@@ -169,6 +171,10 @@ export default function Simulacion({ solicitud, onNueva }: Props) {
             </aside>
           </div>
         )}
+      </Tarjeta>
+
+      <Tarjeta titulo="Solución propuesta" icono={<IconoCheck />}>
+        <Solucion key={solicitud.id} solicitud={solicitud} resultado={resultado} />
       </Tarjeta>
 
       <Tarjeta titulo="Circuito virtual · potenciales por nodo">
