@@ -1,5 +1,14 @@
 """Capa 3 — Traducción: netlist ↔ sistema disperso ``G·V = b`` y vector solución ↔ formato interpretable."""
 
+from .candidatas import (
+    TIPO_DRENAJE,
+    TIPO_INTERCONEXION,
+    Cambio,
+    Candidata,
+    candidata_rama,
+    candidatas_drenaje,
+    siguiente_nombre_resistencia,
+)
 from .constructor_sistema import construir_sistema, sistema_a_densa
 from .conversion_resultados import (
     grilla_a_potenciales,
@@ -39,6 +48,10 @@ __all__ = [
     "R_FUGA_OHM",
     "R_SERIE_OHM",
     "TAMANO_MAXIMO",
+    "TIPO_DRENAJE",
+    "TIPO_INTERCONEXION",
+    "Cambio",
+    "Candidata",
     "ErrorMediciones",
     "ErrorNetlist",
     "FuenteCorriente",
@@ -49,6 +62,8 @@ __all__ = [
     "Netlist",
     "Resistencia",
     "a_indice",
+    "candidata_rama",
+    "candidatas_drenaje",
     "construir_sistema",
     "describir_netlist",
     "ecuaciones_nodales",
@@ -61,5 +76,6 @@ __all__ = [
     "leer_netlist",
     "potenciales_a_grilla",
     "potenciales_por_nodo",
+    "siguiente_nombre_resistencia",
     "sistema_a_densa",
 ]

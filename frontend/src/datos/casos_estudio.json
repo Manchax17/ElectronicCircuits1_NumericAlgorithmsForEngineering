@@ -1,0 +1,36 @@
+{
+  "instrucciones": "Escenarios de la vista Casos de estudio (guía 3.6). Los define L. Cada caso usa filas+columnas (malla generada por POST /malla) o una netlist completa. nodo_falla es 0-based; null = nodo central. Un caso sin filas/columnas ni netlist se muestra como pendiente. Mapa, veredicto e iteraciones los calcula la API con los parámetros por defecto del servidor.",
+  "justificacion_limite": "",
+  "casos": [
+    {
+      "id": "caso-1",
+      "titulo": "",
+      "descripcion": "",
+      "filas": null,
+      "columnas": null,
+      "nodo_falla": null,
+      "densidad": "",
+      "netlist": null
+    },
+    {
+      "id": "caso-2",
+      "titulo": "",
+      "descripcion": "",
+      "filas": null,
+      "columnas": null,
+      "nodo_falla": null,
+      "densidad": "",
+      "netlist": null
+    },
+    {
+      "id": "caso-3",
+      "titulo": "",
+      "descripcion": "",
+      "filas": null,
+      "columnas": null,
+      "nodo_falla": null,
+      "densidad": "",
+      "netlist": null
+    }
+  ]
+}

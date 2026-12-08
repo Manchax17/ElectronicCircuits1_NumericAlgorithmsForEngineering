@@ -304,6 +304,13 @@ code {
   resize: vertical;
 }
 
+.archivo-netlist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
 .ayuda {
   margin: 0.75rem 0 0;
   color: var(--suave);
@@ -607,8 +614,18 @@ input[type='range']:disabled {
 /* --- Comparación --- */
 .comparacion {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: 1.5rem;
+}
+
+.comparacion__tabla {
+  overflow-x: auto;
+}
+
+.comparacion__tabla .tabla th,
+.comparacion__tabla .tabla td {
+  padding: 0.6rem 0.55rem;
+  font-size: 0.93rem;
 }
 
 .comparacion h3 {
@@ -658,6 +675,10 @@ input[type='range']:disabled {
   padding: 0.5rem;
   border: 1px solid var(--borde);
   border-radius: 8px;
+}
+
+.grafica__descarga {
+  margin-top: 0.6rem;
 }
 
 .conclusion {
@@ -881,12 +902,281 @@ input[type='range']:disabled {
   flex: none;
 }
 
+/* --- Casos de estudio (guía 3.6) --- */
+.casos__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.casos__estado {
+  padding: 0.25rem 0.85rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--gris-cabecera);
+  color: var(--suave);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.casos__estado--listo {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.casos__criterio,
+.casos__caso {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.casos__justificacion {
+  margin: 0.75rem 0 0;
+  line-height: 1.5;
+}
+
+.casos__nota {
+  margin: 1rem 0 0;
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
+.casos__acciones {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.casos__acciones .boton {
+  padding: 0.4rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.casos__ficha dd {
+  overflow-wrap: anywhere;
+}
+
+.casos__resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.casos__mapa {
+  max-width: 520px;
+}
+
+.casos__vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 200px;
+  padding: 1rem;
+  border: 1px dashed var(--borde);
+  border-radius: 8px;
+  background: #f9fafb;
+  color: var(--suave);
+  text-align: center;
+}
+
+.casos__pendiente {
+  color: var(--suave);
+  font-style: italic;
+}
+
+.casos__hover {
+  margin: 0;
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
+.casos__tabla-contenedor {
+  overflow-x: auto;
+}
+
+.casos__tabla td,
+.casos__tabla th {
+  padding: 0.6rem;
+  white-space: nowrap;
+}
+
+.casos__tabla td:first-child {
+  white-space: normal;
+}
+
+/* --- Solución (Sprint 3) --- */
+.solucion {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.solucion section > p {
+  margin: 0.3rem 0;
+}
+
+.solucion__accion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.boton--pequeno {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.aviso--exito {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #14532d;
+}
+
+.aviso--exito p,
+.solucion .aviso--error p {
+  margin: 0.3rem 0 0;
+}
+
+.aviso--ejemplo {
+  border: 2px dashed #7c3aed;
+  background: #f5f3ff;
+  color: #4c1d95;
+}
+
+.equivalentes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 14rem)) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.equivalentes__caja {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+}
+
+.equivalentes__caja dt {
+  margin-bottom: 0.3rem;
+  font-weight: 700;
+}
+
+.equivalentes__caja dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.equivalentes .ayuda {
+  margin: 0;
+}
+
+.solucion__leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.solucion__leyenda > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.solucion__leyenda .leyenda__color {
+  width: 18px;
+  height: 18px;
+}
+
+.solucion__leyenda small {
+  color: var(--suave);
+}
+
+.leyenda__rama {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 3px dashed #7c3aed;
+  border-radius: 50%;
+}
+
+.solucion__mapas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.solucion__mapas figure {
+  margin: 0;
+}
+
+.solucion__mapas figcaption {
+  margin-bottom: 0.5rem;
+}
+
+.solucion__mapas .mapa {
+  overflow: visible;
+}
+
+.mapa__rama-nueva {
+  fill: none;
+  stroke: #7c3aed;
+  stroke-width: 4;
+  stroke-dasharray: 6 4;
+}
+
+.mapa__rama-etiqueta {
+  fill: #5b21b6;
+  font-size: 12px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+}
+
+.solucion .tabla code {
+  display: block;
+  white-space: nowrap;
+}
+
+.solucion__botones {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.solucion__nowrap {
+  white-space: nowrap;
+}
+
+.solucion__rechazo {
+  color: #991b1b;
+}
+
+.solucion__advertencias {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
 /* --- Pantallas angostas --- */
 @media (max-width: 900px) {
   .rejilla-inicio,
   .configuracion,
   .riesgo,
   .comparacion,
+  .solucion__mapas,
+  .equivalentes,
+  .casos__criterio,
+  .casos__caso,
   .seccion__dos {
     grid-template-columns: 1fr;
   }

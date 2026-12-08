@@ -92,6 +92,28 @@
 }
 
 .circuito__fuente { fill: #16605f; }
+
+/* Rama añadida por una candidata (vista Solución). Mismo morado que en el mapa de calor. */
+.circuito__halo {
+  fill: none;
+  stroke: #7c3aed;
+  stroke-width: 22;
+  stroke-opacity: .28;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[data-nueva] .circuito__valor { fill: #5b21b6; }
+
+.circuito__muestra-nueva {
+  display: inline-block;
+  width: 22px;
+  height: 10px;
+  margin-right: .3rem;
+  border-radius: 5px;
+  background: rgba(124, 58, 237, .28);
+  vertical-align: middle;
+}
 .circuito [data-inspeccion] { cursor: pointer; }
 .circuito [data-inspeccion]:focus { outline: 2px solid #a33; }
 .circuito__detalle {
