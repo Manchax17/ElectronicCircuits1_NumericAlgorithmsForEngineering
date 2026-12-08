@@ -3,6 +3,7 @@
 from .analizador import generar_conclusion, trabajo_equivalente
 from .gauss_seidel import gauss_seidel
 from .jacobi import jacobi
+from .omega import omega_optimo, radio_espectral_jacobi
 from .sor import sor
 from .ssor import ssor
 from .tipos import MatrizDispersa, ResultadoSolucion
@@ -14,6 +15,8 @@ __all__ = [
     "generar_conclusion",
     "trabajo_equivalente",
     "jacobi",
+    "omega_optimo",
+    "radio_espectral_jacobi",
     "sor",
     "ssor",
 ]
