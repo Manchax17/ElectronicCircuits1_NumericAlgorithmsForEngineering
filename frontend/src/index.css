@@ -881,7 +881,113 @@ input[type='range']:disabled {
   flex: none;
 }
 
-/* --- Pantallas angostas --- */
+/* --- Casos de estudio (guía 3.6) --- */
+.casos__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.casos__estado {
+  padding: 0.25rem 0.85rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  background: var(--gris-cabecera);
+  color: var(--suave);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.casos__estado--listo {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.casos__criterio,
+.casos__caso {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.casos__justificacion {
+  margin: 0.75rem 0 0;
+  line-height: 1.5;
+}
+
+.casos__nota {
+  margin: 1rem 0 0;
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
+.casos__acciones {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.casos__acciones .boton {
+  padding: 0.4rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.casos__ficha dd {
+  overflow-wrap: anywhere;
+}
+
+.casos__resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.casos__mapa {
+  max-width: 520px;
+}
+
+.casos__vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 200px;
+  padding: 1rem;
+  border: 1px dashed var(--borde);
+  border-radius: 8px;
+  background: #f9fafb;
+  color: var(--suave);
+  text-align: center;
+}
+
+.casos__pendiente {
+  color: var(--suave);
+  font-style: italic;
+}
+
+.casos__hover {
+  margin: 0;
+  color: var(--suave);
+  font-size: 0.9rem;
+}
+
+.casos__tabla-contenedor {
+  overflow-x: auto;
+}
+
+.casos__tabla td,
+.casos__tabla th {
+  padding: 0.6rem;
+  white-space: nowrap;
+}
+
+.casos__tabla td:first-child {
+  white-space: normal;
+}
+
 /* --- Solución (Sprint 3) --- */
 .solucion {
   display: flex;
@@ -1040,6 +1146,7 @@ input[type='range']:disabled {
   font-size: 0.9rem;
 }
 
+/* --- Pantallas angostas --- */
 @media (max-width: 900px) {
   .rejilla-inicio,
   .configuracion,
@@ -1047,6 +1154,8 @@ input[type='range']:disabled {
   .comparacion,
   .solucion__mapas,
   .equivalentes,
+  .casos__criterio,
+  .casos__caso,
   .seccion__dos {
     grid-template-columns: 1fr;
   }

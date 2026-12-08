@@ -190,17 +190,15 @@ Con la representación diagonal más vecinos, cada iteración recorre las entrad
 
 ### 6.2 Criterio de parada, residual y error
 
-La implementación actual usa como criterio de parada la **variación máxima entre iteraciones**:
+Se parte de \(V^{(0)}=0\). Después de cada iteración se calcula la variación máxima entre los potenciales nuevos y anteriores:
 
 \[
-\Delta^{(k)}=\max_i\left|V_i^{(k+1)}-V_i^{(k)}\right|,
-\qquad
-\text{detener si } \Delta^{(k)}<\text{tolerancia}.
+\Delta^{(k)}=\max_i\left|V_i^{(k+1)}-V_i^{(k)}\right|.
 \]
 
-También se detiene al llegar a `max_iteraciones`; si el criterio no se cumplió, no se declara convergencia (`convergio = false`).
+El método se detiene cuando \(\Delta^{(k)}<\text{tolerancia}\) o cuando llega a `max_iteraciones`. Si alcanza el máximo sin cumplir el criterio, `convergio = False`. El campo `historial` guarda \(\Delta^{(k)}\) en cada iteración.
 
-Al final se calcula el **residual absoluto máximo**:
+Al terminar, se calcula una sola vez el residual absoluto máximo:
 
 \[
 r_i=b_i-d_iV_i-\sum_{(j,g_{ij})\in\mathcal N_i}g_{ij}V_j,
@@ -208,12 +206,9 @@ r_i=b_i-d_iV_i-\sum_{(j,g_{ij})\in\mathcal N_i}g_{ij}V_j,
 \texttt{residual\_max}=\lVert b-GV\rVert_\infty=\max_i|r_i|.
 \]
 
-Es importante no confundir estas dos magnitudes:
+Por tanto, `historial` mide el cambio entre iteraciones y `residual_max` mide el error de la solución final en la ecuación \(GV=b\). El residual no es el criterio de parada. Como el criterio no divide por \(\lVert b\rVert_\infty\), el caso \(b=0\) no necesita una regla especial.
 
-- `historial[k]` mide cuánto cambió la solución entre dos iteraciones;
-- `residual_max` mide cuánto se aleja la solución final de la ecuación \(G V=b\).
-
-El código **no** usa un residual relativo \(\lVert b-GV\rVert_\infty/\lVert b\rVert_\infty\) como criterio de parada. Por eso el caso \(b=0\) no requiere una división especial: la variación absoluta sigue siendo una magnitud bien definida.
+Con tolerancia \(10^{-8}\), el fixture ideal de 1 mA da 435 iteraciones para Jacobi, 219 para Gauss-Seidel y 38 para SOR con \(\omega=1.6\). En la malla física de 5 V con 220 \(\Omega\) en serie da 138, 71 y 40, respectivamente. Con el residual relativo como criterio, el fixture ideal daba 465, 228 y 37 iteraciones.
 
 ### 6.3 Hipótesis de convergencia
 
@@ -228,7 +223,34 @@ Las afirmaciones presuponen diagonal no nula. Resistencias positivas y un camino
 
 > La convergencia depende de las propiedades espectrales de \(G\) y del valor de \(\omega\). La Capa 2 valida los parámetros; la Capa 4 aplica el criterio de parada; la Capa 5 compara y exporta los resultados.
 
-### 6.4 Ejemplo de una actualización SOR (caso sintético)
+### 6.4 Parámetro \(\omega\) óptimo (fórmula de Young)
+
+Para matrices con ordenamiento consistente y propiedad A, cuyos valores propios de \(B_J\) son reales y con \(\rho(B_J)<1\), la fórmula de Young para el parámetro asintóticamente óptimo de SOR es
+
+\[
+\omega_{\mathrm{Young}}=\frac{2}{1+\sqrt{1-\rho^2}},
+\qquad \rho=\rho(B_J),
+\]
+
+donde \(B_J=I-D^{-1}G\) es la matriz de iteración de Jacobi. La malla de cinco puntos con recorrido natural cumple estas hipótesis. Para una netlist arbitraria, el valor calculado es una heurística; si \(G\) es SDP, la convergencia de SOR y SSOR sigue garantizada para \(0<\omega<2\).
+
+El radio se estima mediante iteración de potencias sobre \(B_J^2\), aplicando dos veces \(B_Jv=-D^{-1}(L+U)v\). En una malla, los valores propios aparecen en pares \(+\lambda\) y \(-\lambda\); iterar sobre \(B_J\) puede oscilar entre ambos signos, mientras que \(B_J^2\) elimina esa oscilación. La estimación por potencias queda ligeramente por debajo del radio real y produce un \(\omega\) algo menor. Es el lado seguro: excederse en \(\omega\) penaliza más que quedarse corto. El resultado se limita al intervalo \([1.0,1.95]\).
+
+Se usa el mismo \(\omega_{\mathrm{Young}}\) para SOR y SSOR, sin amortiguarlo. Se midieron los conteos de la tabla en la malla física 3×3 y en mallas sintéticas de 10×10 y 20×20 con los mismos valores (enlaces de 1 kΩ, fugas de 10 kΩ y fuente de 5 V con 220 Ω en el centro), con tolerancia \(10^{-8}\):
+
+| Malla | \(\rho(B_J)\) | \(\omega\) Young | SOR \(\omega=1.6\) | SOR \(\omega\) Young | SSOR \(0.9\,\omega\) | SSOR \(\omega\) Young |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3×3 | 0.874 | 1.346 | 40 | 24 | 38 | 37 |
+| 10×10 | 0.969 | 1.602 | 48 | 46 | 69 | 63 |
+| 20×20 | 0.973 | 1.628 | 64 | 52 | 63 | 54 |
+
+En el fixture ideal de 1 mA, \(\rho=0.9639\) y \(\omega_{\mathrm{Young}}=1.5796\). Allí SOR necesita 40 iteraciones con Young frente a 38 con \(\omega=1.6\): el óptimo asintótico no necesariamente minimiza las iteraciones para una tolerancia finita. Para SSOR en ese fixture, amortiguar mejora algo: 110 iteraciones con \(\omega=1.4\), frente a 117 con \(\omega=1.5\) y 134 con \(\omega=1.6\). Ese fixture ideal no es el sistema que usa la aplicación.
+
+La búsqueda en cuadrícula con tolerancia relajada \(10^{-2}\) se descartó porque la curva es plana entre 1.2 y 1.5 y selecciona mal el mínimo.
+
+Se implementa en `backend/capa4_metodos/omega.py` (`omega_optimo(matriz)`); la Capa 2 puede llamarla cuando el usuario elija ω automático.
+
+### 6.5 Ejemplo de una actualización SOR (caso sintético)
 
 El fixture `backend/tests/fixtures/esqueleto_sprint3.json` contiene un caso de dos nodos, tres resistencias de 1 kΩ y una fuente de 1 mA, sin `.malla`, con \(\omega=1.2\) y máximo dos iteraciones. Las filas, en mS, V y mA, son
 
