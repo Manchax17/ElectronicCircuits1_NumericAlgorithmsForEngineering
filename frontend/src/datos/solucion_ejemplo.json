@@ -1,0 +1,989 @@
+{
+  "parametros": {
+    "metodo": "sor",
+    "tolerancia": 1e-08,
+    "max_iteraciones": 10000,
+    "limite_v": 4.0,
+    "limites": {
+      "corriente_max_A": null,
+      "potencia_max_W": null,
+      "delta_v_max_V": null
+    }
+  },
+  "original": {
+    "netlist": "# Malla 3x3, enlaces de 1000 ohm, fuga de 10000 ohm por nodo, fuente de 5 V con 220 ohm en serie en el nodo 5\n.malla 3 3\nR1 1 2 1000\nR2 2 3 1000\nR3 4 5 1000\nR4 5 6 1000\nR5 7 8 1000\nR6 8 9 1000\nR7 1 4 1000\nR8 2 5 1000\nR9 3 6 1000\nR10 4 7 1000\nR11 5 8 1000\nR12 6 9 1000\nR13 1 0 10000\nR14 2 0 10000\nR15 3 0 10000\nR16 4 0 10000\nR17 5 0 10000\nR18 6 0 10000\nR19 7 0 10000\nR20 8 0 10000\nR21 9 0 10000\nV1 5 0 5 220\n",
+    "simulacion": {
+      "convergio": true,
+      "iteraciones": 40,
+      "trabajo_equivalente": 40,
+      "residual_max": 2.1506307151808457e-11,
+      "tiempo_s": 0.0002665739993972238,
+      "omega_sugerido": null,
+      "omega_efectivo": 1.6,
+      "potenciales": [
+        3.4176116446142006,
+        3.5884922260358665,
+        3.4176116433813726,
+        3.5884922260358665,
+        4.289102603470367,
+        3.5884922206278285,
+        3.4176116433813726,
+        3.5884922206278285,
+        3.417611635880249
+      ],
+      "nodos": [
+        {
+          "nodo": 0,
+          "potencial_V": 3.4176116446142006,
+          "porcentaje_limite": 85.44029111535501,
+          "estado": "alerta",
+          "color": "#EAB308"
+        },
+        {
+          "nodo": 1,
+          "potencial_V": 3.5884922260358665,
+          "porcentaje_limite": 89.71230565089667,
+          "estado": "alerta",
+          "color": "#EAB308"
+        },
+        {
+          "nodo": 2,
+          "potencial_V": 3.4176116433813726,
+          "porcentaje_limite": 85.44029108453431,
+          "estado": "alerta",
+          "color": "#EAB308"
+        },
+        {
+          "nodo": 3,
+          "potencial_V": 3.5884922260358665,
+          "porcentaje_limite": 89.71230565089667,
+          "estado": "alerta",
+          "color": "#EAB308"
+        },
+        {
+          "nodo": 4,
+          "potencial_V": 4.289102603470367,
+          "porcentaje_limite": 107.22756508675917,
+          "estado": "peligro",
+          "color": "#EF4444"
+        },
+        {
+          "nodo": 5,
+          "potencial_V": 3.5884922206278285,
+          "porcentaje_limite": 89.71230551569572,
+          "estado": "alerta",
+          "color": "#EAB308"
+        },
+        {
+          "nodo": 6,
+          "potencial_V": 3.4176116433813726,
+          "porcentaje_limite": 85.44029108453431,
+          "estado": "alerta",
+          "color": "#EAB308"
+        },
+        {
+          "nodo": 7,
+          "potencial_V": 3.5884922206278285,
+          "porcentaje_limite": 89.71230551569572,
+          "estado": "alerta",
+          "color": "#EAB308"
+        },
+        {
+          "nodo": 8,
+          "potencial_V": 3.417611635880249,
+          "porcentaje_limite": 85.44029089700622,
+          "estado": "alerta",
+          "color": "#EAB308"
+        }
+      ],
+      "veredicto": {
+        "estado": "peligro",
+        "color": "#EF4444",
+        "etiqueta": "Peligro",
+        "mensaje": "1 nodo(s) superan el límite de tensión: la malla es insegura.",
+        "conteo": {
+          "seguro": 0,
+          "alerta": 8,
+          "peligro": 1
+        }
+      },
+      "max_potencial_V": 4.289102603470367,
+      "max_diferencia_vecinos_V": 0.7006103828425383,
+      "corriente_fuente_A": 0.003231351802407424
+    }
+  },
+  "nodos_criticos": [
+    {
+      "nodo": 4,
+      "nodo_netlist": 5,
+      "fila": 1,
+      "columna": 1,
+      "potencial_V": 4.289102603470367,
+      "porcentaje_limite": 107.22756508675917,
+      "estado": "peligro",
+      "color": "#EF4444",
+      "vecinos": [
+        {
+          "nodo": 3,
+          "elemento": "R3",
+          "ohmios": 1000.0,
+          "delta_V": 0.7006103774345003
+        },
+        {
+          "nodo": 5,
+          "elemento": "R4",
+          "ohmios": 1000.0,
+          "delta_V": 0.7006103828425383
+        },
+        {
+          "nodo": 1,
+          "elemento": "R8",
+          "ohmios": 1000.0,
+          "delta_V": 0.7006103774345003
+        },
+        {
+          "nodo": 7,
+          "elemento": "R11",
+          "ohmios": 1000.0,
+          "delta_V": 0.7006103828425383
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R17",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": [
+        "V1"
+      ]
+    },
+    {
+      "nodo": 1,
+      "nodo_netlist": 2,
+      "fila": 0,
+      "columna": 1,
+      "potencial_V": 3.5884922260358665,
+      "porcentaje_limite": 89.71230565089667,
+      "estado": "alerta",
+      "color": "#EAB308",
+      "vecinos": [
+        {
+          "nodo": 0,
+          "elemento": "R1",
+          "ohmios": 1000.0,
+          "delta_V": 0.17088058142166584
+        },
+        {
+          "nodo": 2,
+          "elemento": "R2",
+          "ohmios": 1000.0,
+          "delta_V": 0.1708805826544939
+        },
+        {
+          "nodo": 4,
+          "elemento": "R8",
+          "ohmios": 1000.0,
+          "delta_V": -0.7006103774345003
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R14",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": []
+    },
+    {
+      "nodo": 3,
+      "nodo_netlist": 4,
+      "fila": 1,
+      "columna": 0,
+      "potencial_V": 3.5884922260358665,
+      "porcentaje_limite": 89.71230565089667,
+      "estado": "alerta",
+      "color": "#EAB308",
+      "vecinos": [
+        {
+          "nodo": 4,
+          "elemento": "R3",
+          "ohmios": 1000.0,
+          "delta_V": -0.7006103774345003
+        },
+        {
+          "nodo": 0,
+          "elemento": "R7",
+          "ohmios": 1000.0,
+          "delta_V": 0.17088058142166584
+        },
+        {
+          "nodo": 6,
+          "elemento": "R10",
+          "ohmios": 1000.0,
+          "delta_V": 0.1708805826544939
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R16",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": []
+    },
+    {
+      "nodo": 5,
+      "nodo_netlist": 6,
+      "fila": 1,
+      "columna": 2,
+      "potencial_V": 3.5884922206278285,
+      "porcentaje_limite": 89.71230551569572,
+      "estado": "alerta",
+      "color": "#EAB308",
+      "vecinos": [
+        {
+          "nodo": 4,
+          "elemento": "R4",
+          "ohmios": 1000.0,
+          "delta_V": -0.7006103828425383
+        },
+        {
+          "nodo": 2,
+          "elemento": "R9",
+          "ohmios": 1000.0,
+          "delta_V": 0.1708805772464559
+        },
+        {
+          "nodo": 8,
+          "elemento": "R12",
+          "ohmios": 1000.0,
+          "delta_V": 0.1708805847475796
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R18",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": []
+    },
+    {
+      "nodo": 7,
+      "nodo_netlist": 8,
+      "fila": 2,
+      "columna": 1,
+      "potencial_V": 3.5884922206278285,
+      "porcentaje_limite": 89.71230551569572,
+      "estado": "alerta",
+      "color": "#EAB308",
+      "vecinos": [
+        {
+          "nodo": 6,
+          "elemento": "R5",
+          "ohmios": 1000.0,
+          "delta_V": 0.1708805772464559
+        },
+        {
+          "nodo": 8,
+          "elemento": "R6",
+          "ohmios": 1000.0,
+          "delta_V": 0.1708805847475796
+        },
+        {
+          "nodo": 4,
+          "elemento": "R11",
+          "ohmios": 1000.0,
+          "delta_V": -0.7006103828425383
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R20",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": []
+    },
+    {
+      "nodo": 0,
+      "nodo_netlist": 1,
+      "fila": 0,
+      "columna": 0,
+      "potencial_V": 3.4176116446142006,
+      "porcentaje_limite": 85.44029111535501,
+      "estado": "alerta",
+      "color": "#EAB308",
+      "vecinos": [
+        {
+          "nodo": 1,
+          "elemento": "R1",
+          "ohmios": 1000.0,
+          "delta_V": -0.17088058142166584
+        },
+        {
+          "nodo": 3,
+          "elemento": "R7",
+          "ohmios": 1000.0,
+          "delta_V": -0.17088058142166584
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R13",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": []
+    },
+    {
+      "nodo": 2,
+      "nodo_netlist": 3,
+      "fila": 0,
+      "columna": 2,
+      "potencial_V": 3.4176116433813726,
+      "porcentaje_limite": 85.44029108453431,
+      "estado": "alerta",
+      "color": "#EAB308",
+      "vecinos": [
+        {
+          "nodo": 1,
+          "elemento": "R2",
+          "ohmios": 1000.0,
+          "delta_V": -0.1708805826544939
+        },
+        {
+          "nodo": 5,
+          "elemento": "R9",
+          "ohmios": 1000.0,
+          "delta_V": -0.1708805772464559
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R15",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": []
+    },
+    {
+      "nodo": 6,
+      "nodo_netlist": 7,
+      "fila": 2,
+      "columna": 0,
+      "potencial_V": 3.4176116433813726,
+      "porcentaje_limite": 85.44029108453431,
+      "estado": "alerta",
+      "color": "#EAB308",
+      "vecinos": [
+        {
+          "nodo": 7,
+          "elemento": "R5",
+          "ohmios": 1000.0,
+          "delta_V": -0.1708805772464559
+        },
+        {
+          "nodo": 3,
+          "elemento": "R10",
+          "ohmios": 1000.0,
+          "delta_V": -0.1708805826544939
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R19",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": []
+    },
+    {
+      "nodo": 8,
+      "nodo_netlist": 9,
+      "fila": 2,
+      "columna": 2,
+      "potencial_V": 3.417611635880249,
+      "porcentaje_limite": 85.44029089700622,
+      "estado": "alerta",
+      "color": "#EAB308",
+      "vecinos": [
+        {
+          "nodo": 7,
+          "elemento": "R6",
+          "ohmios": 1000.0,
+          "delta_V": -0.1708805847475796
+        },
+        {
+          "nodo": 5,
+          "elemento": "R12",
+          "ohmios": 1000.0,
+          "delta_V": -0.1708805847475796
+        }
+      ],
+      "fugas": [
+        {
+          "elemento": "R21",
+          "ohmios": 10000.0
+        }
+      ],
+      "fuentes": []
+    }
+  ],
+  "terminales": {
+    "a": 4,
+    "b": null,
+    "a_netlist": 5,
+    "b_netlist": 0,
+    "orientacion": "V_a − V_b; b = null es GND"
+  },
+  "equivalente": {
+    "valido": true,
+    "vth_V": 4.289102603470367,
+    "rth_ohm": 188.7205145556078,
+    "i_norton_A": 0.02272727272692208,
+    "r_norton_ohm": 188.7205145556078,
+    "convergio": true,
+    "residual_max": 1.5543122344752192e-15,
+    "motivo": null
+  },
+  "candidatas": [
+    {
+      "id": "A-560",
+      "tipo": "drenaje",
+      "netlist": "# Malla 3x3, enlaces de 1000 ohm, fuga de 10000 ohm por nodo, fuente de 5 V con 220 ohm en serie en el nodo 5\n.malla 3 3\nR1 1 2 1000\nR2 2 3 1000\nR3 4 5 1000\nR4 5 6 1000\nR5 7 8 1000\nR6 8 9 1000\nR7 1 4 1000\nR8 2 5 1000\nR9 3 6 1000\nR10 4 7 1000\nR11 5 8 1000\nR12 6 9 1000\nR13 1 0 10000\nR14 2 0 10000\nR15 3 0 10000\nR16 4 0 10000\nR17 5 0 10000\nR18 6 0 10000\nR19 7 0 10000\nR20 8 0 10000\nR21 9 0 10000\nV1 5 0 5 220\n# Candidata drenaje: R22 de 560 ohm entre el nodo 5 y GND\nR22 5 0 560\n",
+      "cambios": [
+        {
+          "accion": "agregar",
+          "elemento": "R22",
+          "linea": "R22 5 0 560",
+          "a": 4,
+          "b": null,
+          "ohmios_nominal": 560.0
+        }
+      ],
+      "estimacion": {
+        "rd": 560.0,
+        "vnuevo": 3.208002734330068,
+        "corriente_rd": 0.005728576311303693,
+        "potencia_rd": 0.0183772884704807,
+        "reduccion_porcentual": 25.20573577012514
+      },
+      "simulacion": {
+        "convergio": true,
+        "iteraciones": 41,
+        "trabajo_equivalente": 41,
+        "residual_max": 1.526916787453203e-11,
+        "tiempo_s": 0.00024400300026172772,
+        "omega_sugerido": null,
+        "omega_efectivo": 1.6,
+        "potenciales": [
+          2.5561774737660388,
+          2.683986348669265,
+          2.556177475617352,
+          2.683986348669265,
+          3.208002735331472,
+          2.68398635160679,
+          2.556177475617352,
+          2.68398635160679,
+          2.5561774789827925
+        ],
+        "nodos": [
+          {
+            "nodo": 0,
+            "potencial_V": 2.5561774737660388,
+            "porcentaje_limite": 63.90443684415097,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 1,
+            "potencial_V": 2.683986348669265,
+            "porcentaje_limite": 67.09965871673162,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 2,
+            "potencial_V": 2.556177475617352,
+            "porcentaje_limite": 63.9044368904338,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 3,
+            "potencial_V": 2.683986348669265,
+            "porcentaje_limite": 67.09965871673162,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 4,
+            "potencial_V": 3.208002735331472,
+            "porcentaje_limite": 80.2000683832868,
+            "estado": "alerta",
+            "color": "#EAB308"
+          },
+          {
+            "nodo": 5,
+            "potencial_V": 2.68398635160679,
+            "porcentaje_limite": 67.09965879016974,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 6,
+            "potencial_V": 2.556177475617352,
+            "porcentaje_limite": 63.9044368904338,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 7,
+            "potencial_V": 2.68398635160679,
+            "porcentaje_limite": 67.09965879016974,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 8,
+            "potencial_V": 2.5561774789827925,
+            "porcentaje_limite": 63.90443697456981,
+            "estado": "seguro",
+            "color": "#22C55E"
+          }
+        ],
+        "veredicto": {
+          "estado": "alerta",
+          "color": "#EAB308",
+          "etiqueta": "Alerta",
+          "mensaje": "1 nodo(s) están entre el 80 % y el 100 % del límite.",
+          "conteo": {
+            "seguro": 8,
+            "alerta": 1,
+            "peligro": 0
+          }
+        },
+        "max_potencial_V": 3.208002735331472,
+        "max_diferencia_vecinos_V": 0.5240163866622072,
+        "corriente_fuente_A": 0.008145442112129671
+      },
+      "rama": {
+        "corriente_A": 0.005728576313091914,
+        "potencia_W": 0.01837728848195394,
+        "por_elemento": [
+          {
+            "elemento": "R22",
+            "corriente_A": 0.005728576313091914,
+            "potencia_W": 0.01837728848195394
+          }
+        ]
+      },
+      "comparacion": {
+        "reduccion_max_porcentual": 25.2057357467775,
+        "delta_max_potencial_V": -1.0810998681388946
+      },
+      "criterios": [
+        {
+          "criterio": "convergencia",
+          "cumple": true,
+          "valor": true,
+          "limite": null
+        },
+        {
+          "criterio": "residual",
+          "cumple": true,
+          "valor": 1.526916787453203e-11,
+          "limite": 1e-06
+        },
+        {
+          "criterio": "sin_alerta_ni_peligro",
+          "cumple": false,
+          "valor": 1,
+          "limite": 0
+        },
+        {
+          "criterio": "corriente_rama",
+          "cumple": null,
+          "valor": 0.005728576313091914,
+          "limite": null
+        },
+        {
+          "criterio": "potencia_rama",
+          "cumple": null,
+          "valor": 0.01837728848195394,
+          "limite": null
+        },
+        {
+          "criterio": "delta_v_vecinos",
+          "cumple": null,
+          "valor": 0.5240163866622072,
+          "limite": null
+        }
+      ],
+      "aceptada": false,
+      "motivo_rechazo": "quedan 1 nodo(s) en alerta y 0 en peligro"
+    },
+    {
+      "id": "A-470",
+      "tipo": "drenaje",
+      "netlist": "# Malla 3x3, enlaces de 1000 ohm, fuga de 10000 ohm por nodo, fuente de 5 V con 220 ohm en serie en el nodo 5\n.malla 3 3\nR1 1 2 1000\nR2 2 3 1000\nR3 4 5 1000\nR4 5 6 1000\nR5 7 8 1000\nR6 8 9 1000\nR7 1 4 1000\nR8 2 5 1000\nR9 3 6 1000\nR10 4 7 1000\nR11 5 8 1000\nR12 6 9 1000\nR13 1 0 10000\nR14 2 0 10000\nR15 3 0 10000\nR16 4 0 10000\nR17 5 0 10000\nR18 6 0 10000\nR19 7 0 10000\nR20 8 0 10000\nR21 9 0 10000\nV1 5 0 5 220\n# Candidata drenaje: R22 de 470 ohm entre el nodo 5 y GND\nR22 5 0 470\n",
+      "cambios": [
+        {
+          "accion": "agregar",
+          "elemento": "R22",
+          "linea": "R22 5 0 470",
+          "a": 4,
+          "b": null,
+          "ohmios_nominal": 470.0
+        }
+      ],
+      "estimacion": {
+        "rd": 470.0,
+        "vnuevo": 3.060293674003827,
+        "corriente_rd": 0.006511263136178356,
+        "potencia_rd": 0.019926377385420944,
+        "reduccion_porcentual": 28.649557799626777
+      },
+      "simulacion": {
+        "convergio": true,
+        "iteraciones": 40,
+        "trabajo_equivalente": 40,
+        "residual_max": 2.7884364955932384e-11,
+        "tiempo_s": 0.00023962499835761264,
+        "omega_sugerido": null,
+        "omega_efectivo": 1.6,
+        "potenciales": [
+          2.4384810055489483,
+          2.560405060273502,
+          2.438481012325491,
+          2.560405060273502,
+          3.0602936701180967,
+          2.560405064361875,
+          2.438481012325491,
+          2.560405064361875,
+          2.4384810144894677
+        ],
+        "nodos": [
+          {
+            "nodo": 0,
+            "potencial_V": 2.4384810055489483,
+            "porcentaje_limite": 60.96202513872371,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 1,
+            "potencial_V": 2.560405060273502,
+            "porcentaje_limite": 64.01012650683755,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 2,
+            "potencial_V": 2.438481012325491,
+            "porcentaje_limite": 60.96202530813728,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 3,
+            "potencial_V": 2.560405060273502,
+            "porcentaje_limite": 64.01012650683755,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 4,
+            "potencial_V": 3.0602936701180967,
+            "porcentaje_limite": 76.50734175295241,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 5,
+            "potencial_V": 2.560405064361875,
+            "porcentaje_limite": 64.01012660904688,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 6,
+            "potencial_V": 2.438481012325491,
+            "porcentaje_limite": 60.96202530813728,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 7,
+            "potencial_V": 2.560405064361875,
+            "porcentaje_limite": 64.01012660904688,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 8,
+            "potencial_V": 2.4384810144894677,
+            "porcentaje_limite": 60.962025362236695,
+            "estado": "seguro",
+            "color": "#22C55E"
+          }
+        ],
+        "veredicto": {
+          "estado": "seguro",
+          "color": "#22C55E",
+          "etiqueta": "Seguro",
+          "mensaje": "Todos los nodos están por debajo del 80 % del límite.",
+          "conteo": {
+            "seguro": 9,
+            "alerta": 0,
+            "peligro": 0
+          }
+        },
+        "max_potencial_V": 3.0602936701180967,
+        "max_diferencia_vecinos_V": 0.4998886098445947,
+        "corriente_fuente_A": 0.008816846954008651
+      },
+      "rama": {
+        "corriente_A": 0.006511263127910844,
+        "potencia_W": 0.019926377334818914,
+        "por_elemento": [
+          {
+            "elemento": "R22",
+            "corriente_A": 0.006511263127910844,
+            "potencia_W": 0.019926377334818914
+          }
+        ]
+      },
+      "comparacion": {
+        "reduccion_max_porcentual": 28.649557890222194,
+        "delta_max_potencial_V": -1.22880893335227
+      },
+      "criterios": [
+        {
+          "criterio": "convergencia",
+          "cumple": true,
+          "valor": true,
+          "limite": null
+        },
+        {
+          "criterio": "residual",
+          "cumple": true,
+          "valor": 2.7884364955932384e-11,
+          "limite": 1e-06
+        },
+        {
+          "criterio": "sin_alerta_ni_peligro",
+          "cumple": true,
+          "valor": 0,
+          "limite": 0
+        },
+        {
+          "criterio": "corriente_rama",
+          "cumple": null,
+          "valor": 0.006511263127910844,
+          "limite": null
+        },
+        {
+          "criterio": "potencia_rama",
+          "cumple": null,
+          "valor": 0.019926377334818914,
+          "limite": null
+        },
+        {
+          "criterio": "delta_v_vecinos",
+          "cumple": null,
+          "valor": 0.4998886098445947,
+          "limite": null
+        }
+      ],
+      "aceptada": true,
+      "motivo_rechazo": null
+    },
+    {
+      "id": "A-390",
+      "tipo": "drenaje",
+      "netlist": "# Malla 3x3, enlaces de 1000 ohm, fuga de 10000 ohm por nodo, fuente de 5 V con 220 ohm en serie en el nodo 5\n.malla 3 3\nR1 1 2 1000\nR2 2 3 1000\nR3 4 5 1000\nR4 5 6 1000\nR5 7 8 1000\nR6 8 9 1000\nR7 1 4 1000\nR8 2 5 1000\nR9 3 6 1000\nR10 4 7 1000\nR11 5 8 1000\nR12 6 9 1000\nR13 1 0 10000\nR14 2 0 10000\nR15 3 0 10000\nR16 4 0 10000\nR17 5 0 10000\nR18 6 0 10000\nR19 7 0 10000\nR20 8 0 10000\nR21 9 0 10000\nV1 5 0 5 220\n# Candidata drenaje: R22 de 390 ohm entre el nodo 5 y GND\nR22 5 0 390\n",
+      "cambios": [
+        {
+          "accion": "agregar",
+          "elemento": "R22",
+          "linea": "R22 5 0 390",
+          "a": 4,
+          "b": null,
+          "ohmios_nominal": 390.0
+        }
+      ],
+      "estimacion": {
+        "rd": 390.0,
+        "vnuevo": 2.8904280620463694,
+        "corriente_rd": 0.007411354005247101,
+        "potencia_rd": 0.021421985594525978,
+        "reduccion_porcentual": 32.609957623590354
+      },
+      "simulacion": {
+        "convergio": true,
+        "iteraciones": 40,
+        "trabajo_equivalente": 40,
+        "residual_max": 2.5771617478964615e-11,
+        "tiempo_s": 0.00024205700174206868,
+        "omega_sugerido": null,
+        "omega_efectivo": 1.6,
+        "potenciales": [
+          2.303129920334555,
+          2.418286422009947,
+          2.3031299289572824,
+          2.418286422009947,
+          2.8904280590076583,
+          2.418286426495824,
+          2.3031299289572824,
+          2.418286426495824,
+          2.303129930619267
+        ],
+        "nodos": [
+          {
+            "nodo": 0,
+            "potencial_V": 2.303129920334555,
+            "porcentaje_limite": 57.57824800836387,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 1,
+            "potencial_V": 2.418286422009947,
+            "porcentaje_limite": 60.45716055024868,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 2,
+            "potencial_V": 2.3031299289572824,
+            "porcentaje_limite": 57.57824822393206,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 3,
+            "potencial_V": 2.418286422009947,
+            "porcentaje_limite": 60.45716055024868,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 4,
+            "potencial_V": 2.8904280590076583,
+            "porcentaje_limite": 72.26070147519145,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 5,
+            "potencial_V": 2.418286426495824,
+            "porcentaje_limite": 60.4571606623956,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 6,
+            "potencial_V": 2.3031299289572824,
+            "porcentaje_limite": 57.57824822393206,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 7,
+            "potencial_V": 2.418286426495824,
+            "porcentaje_limite": 60.4571606623956,
+            "estado": "seguro",
+            "color": "#22C55E"
+          },
+          {
+            "nodo": 8,
+            "potencial_V": 2.303129930619267,
+            "porcentaje_limite": 57.578248265481676,
+            "estado": "seguro",
+            "color": "#22C55E"
+          }
+        ],
+        "veredicto": {
+          "estado": "seguro",
+          "color": "#22C55E",
+          "etiqueta": "Seguro",
+          "mensaje": "Todos los nodos están por debajo del 80 % del límite.",
+          "conteo": {
+            "seguro": 9,
+            "alerta": 0,
+            "peligro": 0
+          }
+        },
+        "max_potencial_V": 2.8904280590076583,
+        "max_diferencia_vecinos_V": 0.47214163699771117,
+        "corriente_fuente_A": 0.009588963368147008
+      },
+      "rama": {
+        "corriente_A": 0.007411353997455534,
+        "potencia_W": 0.02142198554948405,
+        "por_elemento": [
+          {
+            "elemento": "R22",
+            "corriente_A": 0.007411353997455534,
+            "potencia_W": 0.02142198554948405
+          }
+        ]
+      },
+      "comparacion": {
+        "reduccion_max_porcentual": 32.609957694437604,
+        "delta_max_potencial_V": -1.3986745444627084
+      },
+      "criterios": [
+        {
+          "criterio": "convergencia",
+          "cumple": true,
+          "valor": true,
+          "limite": null
+        },
+        {
+          "criterio": "residual",
+          "cumple": true,
+          "valor": 2.5771617478964615e-11,
+          "limite": 1e-06
+        },
+        {
+          "criterio": "sin_alerta_ni_peligro",
+          "cumple": true,
+          "valor": 0,
+          "limite": 0
+        },
+        {
+          "criterio": "corriente_rama",
+          "cumple": null,
+          "valor": 0.007411353997455534,
+          "limite": null
+        },
+        {
+          "criterio": "potencia_rama",
+          "cumple": null,
+          "valor": 0.02142198554948405,
+          "limite": null
+        },
+        {
+          "criterio": "delta_v_vecinos",
+          "cumple": null,
+          "valor": 0.47214163699771117,
+          "limite": null
+        }
+      ],
+      "aceptada": true,
+      "motivo_rechazo": null
+    }
+  ],
+  "recomendada": "A-470",
+  "resultado": "solucion_encontrada",
+  "razon_seleccion": "A-470 (R22 5 0 470) cumple todos los criterios evaluados: máximo 3.060 V y 0 nodos en alerta o peligro. Reduce el potencial máximo un 28.6 %. Se prefiere sobre A-390 por tener menos cambios o, con los mismos cambios, mayor resistencia nominal (menos corriente y potencia en la rama nueva).",
+  "advertencias": [
+    "El semáforo por potencial nodal es un criterio didáctico; no certifica tensión de paso ni de contacto.",
+    "Las alternativas son simulaciones académicas, no instrucciones para intervenir instalaciones reales.",
+    "No se evaluaron los límites de corriente de la rama, potencia de la rama, diferencia de potencial entre vecinos porque no se definieron."
+  ]
+}

@@ -24,9 +24,19 @@ interface Props {
   nodoHover?: number | null
   onHover?: (nodo: number | null) => void
   etiqueta?: string
+  /** Ramas añadidas por una candidata (vista Solución): `b = null` es una rama a GND. */
+  ramasNuevas?: { elemento: string; a: number; b: number | null }[]
 }
 
-export default function MapaCalor({ estructura, potenciales, limite = 1, nodoHover = null, onHover, etiqueta }: Props) {
+export default function MapaCalor({
+  estructura,
+  potenciales,
+  limite = 1,
+  nodoHover = null,
+  onHover,
+  etiqueta,
+  ramasNuevas = [],
+}: Props) {
   const { filas, columnas, pos, esMalla } = useMemo(() => disposicion(estructura), [estructura])
   const n = estructura.n
   const grande = n > 400
@@ -116,6 +126,40 @@ export default function MapaCalor({ estructura, potenciales, limite = 1, nodoHov
             </g>
           )
         })}
+      </g>
+      <g className="mapa__ramas-nuevas" pointerEvents="none">
+        {ramasNuevas.map((r) =>
+          r.b === null ? (
+            pos[r.a] && (
+              <g key={r.elemento}>
+                <circle cx={pos[r.a].x} cy={pos[r.a].y} r={PASO * 0.36} className="mapa__rama-nueva" />
+                <text x={pos[r.a].x - PASO * 0.36} y={pos[r.a].y + PASO * 0.36 + 12} className="mapa__rama-etiqueta">
+                  {r.elemento} → GND
+                </text>
+              </g>
+            )
+          ) : (
+            pos[r.a] &&
+            pos[r.b] && (
+              <g key={r.elemento}>
+                <line
+                  x1={pos[r.a].x}
+                  y1={pos[r.a].y}
+                  x2={pos[r.b].x}
+                  y2={pos[r.b].y}
+                  className="mapa__rama-nueva"
+                />
+                <text
+                  x={(pos[r.a].x + pos[r.b].x) / 2 + 4}
+                  y={(pos[r.a].y + pos[r.b].y) / 2 - 6}
+                  className="mapa__rama-etiqueta"
+                >
+                  {r.elemento}
+                </text>
+              </g>
+            )
+          ),
+        )}
       </g>
       {falla !== null && pos[falla] && (
         <g
