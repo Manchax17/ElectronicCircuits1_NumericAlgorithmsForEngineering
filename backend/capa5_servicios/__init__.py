@@ -26,10 +26,25 @@ from .semaforo import (
     veredicto,
 )
 from .series import PISO_LOG, serie_logaritmica, series_convergencia
+from .validacion import (
+    COLUMNAS_CSV as COLUMNAS_VALIDACION,
+    ESTADO_COMPLETA,
+    ESTADO_PARCIAL,
+    ESTADO_PENDIENTE,
+    MINIMO_RELATIVO_V,
+    comparar_mediciones,
+    exportar_validacion_csv,
+    umbral_relativo,
+)
 
 __all__ = [
     "COLORES",
     "COLUMNAS",
+    "COLUMNAS_VALIDACION",
+    "ESTADO_COMPLETA",
+    "ESTADO_PARCIAL",
+    "ESTADO_PENDIENTE",
+    "MINIMO_RELATIVO_V",
     "PISO_LOG",
     "RESULTADO_ENCONTRADA",
     "RESULTADO_SIN_SOLUCION",
@@ -38,12 +53,14 @@ __all__ = [
     "UMBRAL_RESIDUAL",
     "advertencias",
     "clasificar_nodos",
+    "comparar_mediciones",
     "corriente_fuente",
     "corriente_rama",
     "diferencias_vecinos",
     "estado_semaforo",
     "evaluar_candidata",
     "exportar_csv",
+    "exportar_validacion_csv",
     "max_diferencia_vecinos",
     "nodos_criticos",
     "porcentaje_limite",
@@ -52,5 +69,6 @@ __all__ = [
     "serie_logaritmica",
     "series_convergencia",
     "sugerir_valores_drenaje",
+    "umbral_relativo",
     "veredicto",
 ]

@@ -31,6 +31,7 @@ from .generador_mallas import (
     generar_malla,
     generar_malla_unificada,
 )
+from .mediciones import ErrorMediciones, Medicion, Mediciones, leer_mediciones_csv
 from .netlist_reader import (
     ErrorNetlist,
     FuenteCorriente,
@@ -51,10 +52,13 @@ __all__ = [
     "TIPO_INTERCONEXION",
     "Cambio",
     "Candidata",
+    "ErrorMediciones",
     "ErrorNetlist",
     "FuenteCorriente",
     "FuenteTension",
     "GeometriaMalla",
+    "Medicion",
+    "Mediciones",
     "Netlist",
     "Resistencia",
     "a_indice",
@@ -68,6 +72,7 @@ __all__ = [
     "huella_netlist",
     "nodo_de_falla",
     "grilla_a_potenciales",
+    "leer_mediciones_csv",
     "leer_netlist",
     "potenciales_a_grilla",
     "potenciales_por_nodo",
