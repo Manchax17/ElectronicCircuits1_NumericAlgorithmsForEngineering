@@ -250,6 +250,8 @@ La búsqueda en cuadrícula con tolerancia relajada \(10^{-2}\) se descartó por
 
 Se implementa en `backend/capa4_metodos/omega.py` (`omega_optimo(matriz)`); la Capa 2 puede llamarla cuando el usuario elija ω automático.
 
+**Selección de ω.** El módulo `backend/capa4_metodos/seleccion_omega.py` usa Young solo si se justifican sus hipótesis: matriz simétrica con diagonal positiva, ordenación consistente y \(\rho(B_J)<1\). La ordenación consistente se comprueba recorriendo el grafo y asignando un nivel \(\gamma\) a cada nodo (\(+1\) hacia un índice mayor y \(-1\) hacia uno menor); se detectan contradicciones entre niveles. La malla recorrida por filas cumple \(\gamma=\text{fila} + \text{columna}\); un enlace diagonal o salteado rompe esa ordenación. Si las hipótesis no se justifican, se barre \(0<\omega<2\) con una rejilla de 1.0 a 1.9 y tres rondas de refinamiento, evaluadas con tolerancia \(10^{-6}\). Para SSOR se usa la semilla \(1+0.5(\omega_{SOR}-1)\) y una rejilla común que incluye 1.0 y el \(\omega\) de Young. La semilla no es un óptimo demostrado: con tolerancia \(10^{-8}\), SSOR requiere 39, 83 y 80 iteraciones en mallas de 3×3, 10×10 y 20×20, respectivamente, frente a 37, 63 y 54 con el \(\omega\) de Young. Los barridos se cuentan como una pasada por iteración en SOR y dos en SSOR. La selección registra el \(\omega\) sugerido, el efectivo (se admite un valor manual) y su tiempo aparte del tiempo de resolución.
+
 ### 6.5 Ejemplo de una actualización SOR (caso sintético)
 
 El fixture `backend/tests/fixtures/esqueleto_sprint3.json` contiene un caso de dos nodos, tres resistencias de 1 kΩ y una fuente de 1 mA, sin `.malla`, con \(\omega=1.2\) y máximo dos iteraciones. Las filas, en mS, V y mA, son
@@ -379,6 +381,8 @@ Para un par de terminales \(a\) y \(b\):
 
 Para un sistema resistivo lineal, estos cálculos pueden aprovechar la matriz de conductancias y los métodos numéricos existentes. **No es necesario calcular explícitamente la inversa completa de \(G\)**: basta con resolver sistemas lineales adicionales con el mismo solver.
 
+**Implementación.** `backend/capa4_metodos/equivalentes.py` implementa `equivalente_thevenin` y `equivalente_norton`. \(V_{Th}\) se obtiene resolviendo \(G\cdot V=b\) con SOR y el \(\omega\) de Young. Para calcular \(R_{Th}\), se desactivan las fuentes poniendo \(b=0\) y conservando \(G\), porque la resistencia serie de la fuente ya está en la diagonal; se inyecta una corriente de prueba de 1 en el terminal \(a\) (y \(-1\) en \(b\), si existe), por lo que \(R_{Th}=V_a-V_b\) para esa solución. Luego \(I_N=V_{Th}/R_{Th}\) y \(R_N=R_{Th}\). Se validan los terminales fuera de rango o iguales, la convergencia de las resoluciones y que \(R_{Th}\) sea finita y positiva. Las unidades de salida son las de \(G\) y \(b\); con \(G\) en S y \(b\) en A, los resultados se expresan en V, ohmios y A. En la malla física, para el terminal de índice 4 respecto de GND se obtiene \(V_{Th}=4.2891\) V, \(R_{Th}=188.72\) ohm e \(I_N=0.0227273\) A, que coincide con \(b[4]\). Entre los nodos 3 y 4 se obtiene \(V_{Th}=-0.7006\) V y \(R_{Th}=527.66\) ohm.
+
 ### 9.6 Diferencia entre A y B
 
 | Operación | Qué transforma | Estado |
@@ -395,6 +399,30 @@ No deben confundirse. La operación A es parte de la construcción del sistema; 
 - La desactivación de fuentes debe conservar las resistencias internas.
 - La orientación de los terminales define el signo de \(V_{Th}\) e \(I_N\).
 - El equivalente es una representación matemática; no constituye una solución física ni una certificación de seguridad.
+
+### 9.8 Estimación de una rama resistiva
+
+El módulo `backend/capa4_metodos/modificaciones.py` estima el voltaje de una rama resistiva \(R_d\) añadida entre los terminales de un equivalente:
+
+\[
+V_{nuevo}=V_{Th}\frac{R_d}{R_{Th}+R_d},\qquad
+I_d=\frac{V_{nuevo}}{R_d},\qquad
+P_d=\frac{V_{nuevo}^{2}}{R_d},\qquad
+\text{reducción porcentual}=100\frac{|V_{Th}|-|V_{nuevo}|}{|V_{Th}|}.
+\]
+
+Como la red es lineal, la fórmula es exacta para el voltaje de los terminales, pero no determina los potenciales de los demás nodos. Por eso `verificar_rama` estampa la rama en una copia de \(G\): suma \(1/R_d\) a la diagonal del terminal y, entre dos nodos, resta \(1/R_d\) a los pares de vecinos, acumulándolo si ya existen. Después resuelve la malla completa con \(\omega\) automático y devuelve el máximo potencial y la mayor diferencia entre vecinos.
+
+Resultados sobre la malla física, con la falla en el índice 4 y el límite didáctico de 4 V:
+
+| Variante | Máx. (V) | Corriente de la fuente (mA) | Potencia del drenaje (mW) | Mayor ΔV entre vecinos (V) |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 4.289 | 3.23 | - | 0.701 |
+| Rd 1 kΩ | 3.608 | 6.33 | 13.02 | 0.589 |
+| Rd 560 Ω | 3.208 | 8.15 | 18.38 | 0.524 |
+| Rd 470 Ω | 3.060 | 8.82 | 19.93 | 0.500 |
+
+Con 470 Ω el máximo baja 28.7 %. La corriente de la fuente se obtiene como \((V_s-V_4)/R_s\) y no la calcula la Capa 4. Cumplir el semáforo no garantiza seguridad ni cumplimiento de IEEE Std 80.
 
 ## 10. Tensión de paso y de contacto
 
@@ -429,7 +457,7 @@ El código actual **no** calcula ni certifica estas magnitudes. El semáforo cla
 - Los nodos son una discretización del terreno; no se modela la resistividad del suelo ni la geometría tridimensional.
 - Los umbrales del semáforo son didácticos y configurables; no son límites normativos.
 - El modelo no sustituye un estudio de puesta a tierra conforme a IEEE Std 80.
-- El equivalente de Thévenin/Norton de la red y la generación de propuestas correctivas están implementados en las capas 3, 4 y 5, pero la API todavía no los expone: falta la ruta `POST /solucion` de la Capa 2.
+- Los equivalentes de Thévenin/Norton y la estimación y verificación de ramas están implementados en la Capa 4. La generación automática de netlists candidatas y la selección de alternativas corresponden a las capas 3, 5 y 2.
 
 ## 13. Referencias
 
