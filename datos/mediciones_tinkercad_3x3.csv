@@ -1,0 +1,18 @@
+# Lecturas de la malla 3×3 obtenidas en Tinkercad (SIMULADOR EXTERNO, NO son mediciones físicas).
+# PLANTILLA SIN DATOS: los valores los completa quien simule. No usar valores ficticios.
+# Formato del archivo: docs/formato_mediciones.md. Nodos 0-based; medido_V respecto a GND, en voltios.
+# Guía de montaje y medición: docs/guia_montaje_3x3.md.
+# instrumento: Tinkercad (simulador externo, no es una medición física)
+# fecha:
+# incertidumbre_V:
+# condiciones: fuente de 5 V con 220 Ω en el nodo 4 (netlist 5); enlaces de 1 kΩ; fugas de 10 kΩ
+nodo,medido_V,observacion
+0,,
+1,,
+2,,
+3,,
+4,,
+5,,
+6,,
+7,,
+8,,

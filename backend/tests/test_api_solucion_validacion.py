@@ -250,6 +250,13 @@ def test_solucion_422_con_valores_ohm_invalidos(netlist_3x3: str, valores: list)
     assert [e["campo"] for e in r.json()["errores"]] == ["valores_ohm"]
 
 
+def test_solucion_422_con_valores_ohm_repetidos(netlist_3x3: str) -> None:
+    # Contrato §7.7: una resistencia repetida se informa sobre su propio campo, no como error de cuerpo.
+    r = _pedir_solucion(netlist_3x3, valores_ohm=[470, 470])
+    assert r.status_code == 422
+    assert [e["campo"] for e in r.json()["errores"]] == ["valores_ohm"]
+
+
 def test_solucion_422_con_valor_ohm_no_finito(netlist_3x3: str) -> None:
     # JSON no tiene literal de infinito: 1e400 desborda a ``inf`` al parsear.
     cuerpo = json.dumps({"netlist": netlist_3x3, "valores_ohm": [470]}).replace("470", "1e400")

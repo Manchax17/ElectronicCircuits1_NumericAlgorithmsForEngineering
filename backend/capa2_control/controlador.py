@@ -353,7 +353,7 @@ def _errores_alternativas(alternativas: list[str] | None) -> list[dict]:
 
 
 def _errores_valores_ohm(valores_ohm: list[float] | None) -> list[dict]:
-    """§7.2: la lista, si llega, no puede estar vacía y exige resistencias positivas finitas."""
+    """§7.2: la lista, si llega, no puede estar vacía y exige resistencias positivas finitas y sin repetir."""
     if valores_ohm is None:
         return []
     if not valores_ohm:
@@ -368,18 +368,32 @@ def _errores_valores_ohm(valores_ohm: list[float] | None) -> list[dict]:
         for v in valores_ohm
         if not (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0)
     ]
-    if not invalidos:
-        return []
-    return [
-        {
-            "campo": "valores_ohm",
-            "mensaje": (
-                "Cada resistencia debe ser un número finito mayor que cero; se recibió "
-                + ", ".join(str(v) for v in invalidos)
-                + "."
-            ),
-        }
-    ]
+    if invalidos:
+        return [
+            {
+                "campo": "valores_ohm",
+                "mensaje": (
+                    "Cada resistencia debe ser un número finito mayor que cero; se recibió "
+                    + ", ".join(str(v) for v in invalidos)
+                    + "."
+                ),
+            }
+        ]
+    # Una resistencia repetida generaría dos candidatas idénticas: se informa sobre este campo
+    # y no como error de cuerpo, para que el cliente sepa qué corregir.
+    repetidos = sorted({v for v in valores_ohm if valores_ohm.count(v) > 1})
+    if repetidos:
+        return [
+            {
+                "campo": "valores_ohm",
+                "mensaje": (
+                    "Cada resistencia debe aparecer una sola vez; se repite "
+                    + ", ".join(str(v) for v in repetidos)
+                    + "."
+                ),
+            }
+        ]
+    return []
 
 
 def _errores_limites(limites: dict) -> list[dict]:
