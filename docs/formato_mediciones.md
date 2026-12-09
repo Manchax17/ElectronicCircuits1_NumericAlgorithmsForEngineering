@@ -119,16 +119,16 @@ lista de `{nodo, medido_V, observacion?}`). Devuelve:
   `nodo_0based, simulado_V, medido_V, error_V, error_abs_V, error_rel_pct, observacion`.
   Las celdas vacías corresponden a valores `null`.
 
-## 4. Propuesta para el controlador (Capa 2, L)
+## 4. Controlador (Capa 2): `POST /validacion`
 
-Queda a criterio de L. Este es un esquema que encaja con lo ya construido:
+**Estado: implementado** en `backend/capa2_control/` (controlador, rutas y `main`, commit `2a41ce3`), con las pruebas de la API en `backend/tests/test_api_solucion_validacion.py`. La ruta recibe `{netlist, mediciones_csv, metodo?, omega?, tolerancia?, max_iteraciones?}` y hace:
 
-- **Ruta** `POST /validacion` con `{netlist, mediciones_csv, metodo?, omega?, tolerancia?}`:
-  1. lee la netlist y resuelve con el método indicado (por defecto SOR);
-  2. ejecuta `leer_mediciones_csv(mediciones_csv, num_nodos=N)`;
-  3. ejecuta `comparar_mediciones(V, m.a_dict()["mediciones"], m.incertidumbre_V)`;
-  4. responde `{metadatos, comparacion}`.
-- **Errores**: un manejador de `ErrorMediciones` que responda 422 con
+1. lee la netlist y resuelve con el método indicado (por defecto SOR);
+2. ejecuta `leer_mediciones_csv(mediciones_csv, num_nodos=N)`;
+3. ejecuta `comparar_mediciones(V, m.a_dict()["mediciones"], m.incertidumbre_V)`;
+4. responde `{metadatos, comparacion}`.
+
+- **Errores**: el manejador de `ErrorMediciones` responde 422 con
   `{campo: "mediciones", linea, mensaje}`, igual que el de `ErrorNetlist`.
 - La Capa 3 y la Capa 5 no se importan entre sí: el controlador pasa la lista
   de diccionarios de una a otra.

@@ -21,12 +21,14 @@ Pasos: (1) parsear netlist y resolver con el método (por defecto SOR); (2) `m =
 
 | ID | Spec | Qué | Ruta | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | S1, S2 | `POST /validacion` + manejador `ErrorMediciones` → 422 | controlador, rutas, main, tests | — |
-| T2 | S3, S4 | `POST /solucion` orquestando capas 3/4/5 + validaciones 422 | controlador, rutas, tests | — |
+| T1 | S1, S2 | `POST /validacion` + manejador `ErrorMediciones` → 422 | controlador, rutas, main, tests | `2a41ce3` |
+| T2 | S3, S4 | `POST /solucion` orquestando capas 3/4/5 + validaciones 422 | controlador, rutas, tests | `2a41ce3` |
 | T3 | S4 | Responder las 5 decisiones del §7.6 | docs | — |
 | T4 | S5 | Mediciones reales del montaje 3×3 | `datos/mediciones_3x3.csv` | bloqueada |
 | T5 | S6 | Contenido de los 3 casos de estudio | `frontend/src/datos/casos_estudio.json` | — |
 | T6 | — | Revisar PR #32 (docs de estado del sprint) | docs | — |
+
+Slice 1 (`2a41ce3`): 470 líneas autoradas — los dos endpoints de Capa 2, el handler de `ErrorMediciones` y 21 pruebas. Es el slice máximo recomendado; conviene revisarlo antes de abrir PR.
 
 ## Log
 

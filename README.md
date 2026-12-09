@@ -26,7 +26,7 @@ El sistema es una herramienta académica de análisis. **No certifica seguridad 
 | Área | Estado | Detalle |
 | --- | --- | --- |
 | Capa 1: Contexto, Inicio y Simulación | ✅ Implementada | Mapa de calor, visor de netlist, comparación, paso a paso, banco virtual y CSV. |
-| Capa 2: API y control | ✅ Implementada | `/health`, `/parametros`, `/malla`, `/netlist`, `/simular`, `/comparar`, `/exportar`; errores 422 y Modo Demo. |
+| Capa 2: API y control | ✅ Implementada | `/health`, `/parametros`, `/malla`, `/netlist`, `/simular`, `/comparar`, `/exportar`, `/solucion` y `/validacion`; errores 422 y Modo Demo. |
 | Capa 3: traducción | ✅ Implementada | Netlist, fuente `V` con R en serie, sistema disperso, estructura 0-based y ecuaciones. |
 | Capa 4: métodos numéricos | ✅ Implementada | Jacobi, Gauss-Seidel, SOR, SSOR y conclusión automática; solo biblioteca estándar. |
 | Capa 5: servicios | ✅ Implementada | Semáforo, veredicto, series logarítmicas y CSV. |
@@ -35,10 +35,10 @@ El sistema es una herramienta académica de análisis. **No certifica seguridad 
 | Banco virtual | ✅ Implementado | Representación de la netlist; no es una medición. |
 | Modo Demo 50×50 | ✅ Implementado | Resultados precalculados solo con la netlist y parámetros canónicos. |
 | Montaje físico y mediciones | ⛔ Pendiente | No hay evidencia de montaje ni CSV de mediciones reales. |
-| Thévenin/Norton de una red | ⛔ Pendiente | Solo existe la transformación local de fuentes `V` con R en serie. |
-| Propuestas correctivas y comparación original/modificada | ⛔ Pendiente | Documentadas conceptualmente, no implementadas. |
+| Thévenin/Norton de una red | ✅ Implementados | Capa 4 (`equivalentes.py`), expuestos por `POST /solucion`. |
+| Propuestas correctivas y comparación original/modificada | ✅ Implementadas | Netlists candidatas, simulación de cada candidata y comparación en la Capa 5, orquestadas por `POST /solucion`. |
 | Traza detallada de SOR por nodo | ⛔ Pendiente | Solo hay contrato preliminar no conectado. |
-| Vistas de Casos, Validación y Solución | ⛔ Pendientes | `CasosReales/` y `Validacion/` solo contienen `.gitkeep`; no hay vista de Solución. |
+| Vistas de Casos, Validación y Solución | ✅ Implementadas | `CasosReales/`, `Validacion/` y `Solucion.tsx` consumen la API. Validación sigue pendiente de las mediciones reales; los tres escenarios de Casos están propuestos en `casos_estudio.json`, a falta de confirmación. |
 
 ## 4. Arquitectura resumida
 
@@ -223,7 +223,7 @@ main                  # versiones estables
 
 ## 12. Resumen de funcionalidades pendientes
 
-**Prioridad alta:** equivalente de Thévenin y Norton de una red, selección de nodos/terminales críticos, generación de propuestas correctivas, netlists modificadas, simulación automática de alternativas, comparación original/modificada y visualización de soluciones.
+**Prioridad alta:** elección manual de terminales en la interfaz, alternativas B (interconexión) y C (topología) de las propuestas correctivas (contrato §7.6 punto 4) y límites físicos de la ficha de aceptación (contrato §7.6 punto 2, hoy `null`).
 
 **Prioridad media:** traza detallada de SOR por nodo, asociación con ecuaciones, voltaje anterior/posterior, vecinos usados por iteración, evaluación y ajuste de ω.
 
