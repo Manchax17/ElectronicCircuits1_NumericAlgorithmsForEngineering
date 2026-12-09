@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from capa2_control.rutas import router
 from capa2_control.validadores import ErrorValidacion
-from capa3_traduccion import ErrorNetlist
+from capa3_traduccion import ErrorMediciones, ErrorNetlist
 
 app = FastAPI(
     title="GroundSafe Analytics — API",
@@ -55,6 +55,11 @@ async def _error_validacion(_: Request, exc: ErrorValidacion) -> JSONResponse:
 @app.exception_handler(ErrorNetlist)
 async def _error_netlist(_: Request, exc: ErrorNetlist) -> JSONResponse:
     return _respuesta_422([{"campo": "netlist", "mensaje": str(exc), "linea": exc.linea}])
+
+
+@app.exception_handler(ErrorMediciones)
+async def _error_mediciones(_: Request, exc: ErrorMediciones) -> JSONResponse:
+    return _respuesta_422([{"campo": "mediciones", "mensaje": str(exc), "linea": exc.linea}])
 
 
 @app.exception_handler(ValueError)

@@ -286,9 +286,9 @@ El fixture `backend/tests/fixtures/esqueleto_sprint3.json` y la prueba `backend/
 - La API no persiste simulaciones. El CSV es el único artefacto de exportación de resultados.
 - Una futura traza detallada requerirá definir límites de nodos, pasos, política de muestreo/truncamiento y pruebas de costo y fidelidad antes de activarla.
 
-## 7. Borrador: `POST /solucion` (Sprint 3)
+## 7. `POST /solucion` (Sprint 3)
 
-> **ESTADO: BORRADOR, PENDIENTE DE ACUERDO CON L (Capa 2) Y U (Capa 1).** Todavía no existe el endpoint. Esta sección fija los nombres de los campos para que las capas 3, 4, 5 y la vista Solución se programen contra el mismo esquema. Los nombres de la Capa 4 se toman de `EquivalenteRed`, `EstimacionRama` y `VerificacionRama` (PR #19 y #20).
+> **ESTADO: IMPLEMENTADO.** `capa2_control/controlador.py` (`proponer_solucion`) y `capa2_control/rutas.py`. Las cinco decisiones del §7.6 quedaron acordadas y esta sección describe el comportamiento real. Las cifras del ejemplo del §7.3 siguen siendo ilustrativas: el endpoint devuelve valores calculados en vivo. Los nombres de la Capa 4 se toman de `EquivalenteRed`, `EstimacionRama` y `VerificacionRama` (PR #19 y #20).
 
 ### 7.1 Propósito
 
@@ -335,7 +335,7 @@ Errores **422**, con el mismo formato que §2.1, además de los siguientes:
 | --- | --- |
 | `terminales` | `a` o `b` están fuera de `0 … n−1`, o `a == b` |
 | `alternativas` | contiene un valor desconocido |
-| `valores_ohm` | algún valor es `≤ 0`, no es finito o la lista está vacía |
+| `valores_ohm` | algún valor es `≤ 0`, no es finito, se repite o la lista está vacía |
 | `limites.*` | algún valor no es `null` y es `≤ 0` o no finito |
 
 Un equivalente inválido (`R_th ≤ 0` o no convergente) **no** es un 422. Se informa en `equivalente.valido = false` y la generación continúa con los `valores_ohm` de la petición, si se enviaron.
@@ -444,13 +444,31 @@ Las cifras del ejemplo provienen de la guía del Sprint 3 (p. 6) y de las prueba
 - **Sin solución.** Si ninguna candidata cumple, `recomendada` es `null`, `resultado` es `"sin_solucion"` y `razon_seleccion` explica qué criterio falló en la mejor de ellas. El umbral no se relaja.
 - **No convergencia.** Si una candidata no converge, `aceptada` es `false` con `motivo_rechazo: "no convergió"`. Nunca se presenta como válida.
 
-### 7.6 Puntos abiertos para acordar con L
+### 7.6 Decisiones acordadas
 
-1. ¿Ruta `POST /solucion`, o una extensión de `/simular`?
-2. ¿Cuál es el umbral del residual (`1e-6` es la propuesta)? ¿Y cuáles son los límites de corriente, potencia y ΔV de la ficha de aceptación?
-3. ¿La candidata se verifica re-parseando la netlist (Capa 3 → Capa 4) o con `verificar_rama` del PR #20, que estampa la rama en `G`? La propuesta es la netlist, porque así la candidata se puede descargar y reproducir. `verificar_rama` quedaría como comprobación cruzada en las pruebas.
-4. ¿Las alternativas B y C entran en este sprint o quedan como ampliación?
-5. ¿Se incluye `estructura` completa en cada candidata? Pesa en mallas de 50×50. Lo propuesto es solo `cambios` + `netlist`.
+1. **Ruta propia `POST /solucion`.** Acordado. No se extiende `/simular`: la respuesta tiene otra forma y otro costo (una simulación por candidata).
+2. **Umbral de residual `1e-6`.** Acordado y en uso (`UMBRAL_RESIDUAL`). Los límites de corriente, potencia y ΔV siguen **pendientes de la ficha de aceptación**: mientras lleguen en `null`, los tres criterios responden `cumple: null` y no bloquean. El umbral no se relaja. La ficha técnica con los valores propuestos, sus ecuaciones y sus supuestos está en [`criterios_aceptacion.md`](criterios_aceptacion.md); **esos valores no se activan por defecto**: los sigue enviando el cliente.
+3. **La candidata se verifica re-parseando su netlist.** Acordado e implementado, para que se pueda descargar y reproducir. `verificar_rama` queda como comprobación cruzada en las pruebas, nunca en producción.
+4. **Alternativas B y C quedan como ampliación.** Acordado. Este sprint solo genera drenaje (A). Si la petición pide `interconexion` o `topologia`, se avisa en `advertencias` para que un `sin_solucion` no se lea como "no hay solución" cuando esa alternativa no se generó.
+5. **No se incluye `estructura` completa en cada candidata.** Acordado e implementado: solo `cambios` + `netlist`, porque pesa en 50×50. La vista ya tiene la estructura de `original`.
+
+### 7.7 Cabos sueltos: estado
+
+Los cuatro puntos que quedaron abiertos al implementar, con su causa, su responsable y su solución. Sólo el tercero se corrigió: los demás tocan capas de otros responsables o cambiarían el alcance acordado del Sprint 3.
+
+**Corregido**
+
+1. ~~`valores_ohm` con valores repetidos respondía 422 con `campo: "cuerpo"`.~~ **Resuelto.** Causa: la Capa 3 rechaza la lista duplicada con un `ValueError` de dominio, que el manejador genérico reporta como error de cuerpo. Responsable: Capa 2 (este contrato). Solución aplicada: `_errores_valores_ohm` detecta los repetidos antes de llegar a la Capa 3 y responde `422` con `campo: "valores_ohm"` y el detalle de cuáles se repiten. Cubierto por `test_solucion_422_con_valores_ohm_repetidos`.
+
+**Abiertos, con solución propuesta**
+
+2. **Rama a–b sin `valores_ohm`.** Si la petición trae `terminales.b` y no trae `valores_ohm`, la regla del §7.5 («si el terminal ya está por debajo de `V_obj`, no se proponen valores») puede devolver `candidatas: []` y `resultado: "sin_solucion"` aunque el nodo siga en peligro **respecto de GND**. Medido: `{"a": 4, "b": 0}` → `V_th = 0.871 V < 3.2 V` → 0 candidatas. *Causa:* `sugerir_valores_drenaje` no distingue «no hace falta corregir entre a y b» de «no hay nada que proponer»; la Capa 5 aplica la regla al pie de la letra. *Responsable:* Capa 5 (`capa5_servicios/solucion.py`). *Solución propuesta:* que `proponer_solucion` caiga al diagnóstico contra GND cuando la lista quede vacía por esa razón, y lo informe en `advertencias`; alternativamente, que la Capa 5 devuelva los valores igual y la vista explique que la diferencia a–b ya cumple. Requiere decisión de contrato, no es un bug.
+3. **Etiqueta de la rama a–b.** Con `b` informado, la Capa 3 clasifica la candidata como `tipo: "interconexion"` e `id: "B-<ohm>"`, mientras el §7.5 agrupa la rama a–b dentro de drenaje (A). *Causa:* `PREFIJO_TIPO` de `capa3_traduccion/candidatas.py` decide el tipo por la presencia de `b`; el §7.5 quedó escrito pensando sólo en ramas a GND. *Responsable:* Capa 3 (`capa3_traduccion/candidatas.py`). *Solución propuesta:* alinear el vocabulario en el próximo sprint, cuando B entre de verdad (hoy B y C son ampliación, §7.6 punto 4). No se tocó para no interferir con el generador de la Capa 3. Es inconsistencia de nombres, no de cálculo: la candidata se simula y se evalúa correctamente.
+4. **Costo en 50×50.** Una petición equivale a un equivalente (2 resoluciones) + la original + una simulación completa por candidata: medido en **~7,3 s** en 50×50 con 3 candidatas, y ~0,1 s en 10×10. *Causa:* el costo es lineal en la cantidad de candidatas y cada una re-resuelve la malla entera, que es justamente lo que exige la verificación del §7.5. *Responsable:* Capa 2 (orquestación) y Capa 1 (percepción de espera). *Solución propuesta:* no optimizar el endpoint —la simulación completa por candidata es una garantía del contrato—; mostrar progreso en la vista Solución y, si hace falta, pedir `valores_ohm` explícitos para no generar candidatas de más. Medir antes de tocar: el cuello de botella es el solver, no la serialización.
+
+### 7.8 Referencias de cálculo
+
+Los valores de potencial de la malla 3×3 que se usan como comprobación (`3.417612 V` esquinas, `3.588492 V` bordes, `4.289103 V` centro) los aporta una **solución directa densa** independiente de los solvers iterativos del proyecto, con residuo `6.9e-18`. No son una medición ni una salida de este endpoint.
 
 ## 8. Documentos relacionados
 

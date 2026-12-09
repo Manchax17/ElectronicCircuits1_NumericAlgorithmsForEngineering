@@ -213,15 +213,15 @@ El contrato interno entre la Capa 3 y la Capa 4 es un diccionario serializable:
 - Sprint 3, Capa 3: netlists candidatas (`candidatas.py`) y lectura del CSV de mediciones (`mediciones.py`) (PR #23 y #28).
 - Sprint 3, Capa 5: nodos críticos, evaluación y selección de candidatas (`solucion.py`), y comparación entre simulación y medición (`validacion.py`) (PR #24 y #28).
 - Sprint 3, Capa 1: las vistas Solución, Validación y Casos de estudio (PR #25, #29 y #30), y el manual de usuario (PR #31).
+- Sprint 3, Capa 2: `POST /solucion` (contrato en [`contrato_api.md`](contrato_api.md) §7) y `POST /validacion` (contrato en [`formato_mediciones.md`](formato_mediciones.md) §4), que orquestan las capas 3, 4 y 5 (commit `2a41ce3`). Las vistas Solución y Validación ya reciben datos reales de esas rutas.
 
 ### Definidos solo por contrato o estructura preliminar
 
 - `backend/capa2_control/contrato_traza.py`: tipos `PasoSOR` y `VecinoUsado` para una futura traza detallada. **No está conectado a la API ni al solver.**
 - `frontend/src/contratoTraza.ts`: espejo TypeScript del contrato anterior.
 - `frontend/src/components/EsqueletoTraza.tsx`: ranura de interfaz deliberadamente no montada.
-- `POST /solucion` (contrato en [`contrato_api.md`](contrato_api.md) §7) y `POST /validacion` (propuesta en [`formato_mediciones.md`](formato_mediciones.md) §4): **las rutas de la Capa 2 no existen**. Las capas 3, 4 y 5 y las vistas ya están implementadas. Mientras tanto, las vistas Solución y Validación muestran *pendiente*.
 - El endpoint `/veredicto`: **no existe**. El veredicto se calcula dentro de `/simular`.
-- El montaje físico, sus mediciones y su foto, y los escenarios de `frontend/src/datos/casos_estudio.json`: **pendientes**.
+- El montaje físico, sus mediciones y su foto: **pendientes**. Los tres escenarios de `frontend/src/datos/casos_estudio.json`: **propuestos**, a falta de confirmación.
 - La integración con Tinkercad más allá de un enlace externo opcional: **no implementada**.
 
 ## 12. Diagrama de comunicación entre las cinco capas

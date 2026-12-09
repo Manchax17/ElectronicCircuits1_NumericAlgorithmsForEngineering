@@ -40,6 +40,15 @@ class PeticionSimular(PeticionComparar):
     limite_v: float = c.LIMITE_V_POR_DEFECTO
 
 
+class PeticionValidacion(BaseModel):
+    netlist: str
+    mediciones_csv: str
+    metodo: str = "sor"
+    omega: float = c.OMEGA_POR_DEFECTO
+    tolerancia: float = c.TOLERANCIA_POR_DEFECTO
+    max_iteraciones: int = c.MAX_ITERACIONES_POR_DEFECTO
+
+
 class PeticionExportar(BaseModel):
     potenciales: list[float]
     limite_v: float = c.LIMITE_V_POR_DEFECTO
@@ -49,6 +58,34 @@ class PeticionExportar(BaseModel):
     convergio: bool
     residual_max: float
     tiempo_s: float
+
+
+class TerminalesSolucion(BaseModel):
+    """Terminales del equivalente; índices 0-based y ``b = null`` es GND."""
+
+    a: int | None = Field(default=None, description="Nodo 0-based; por defecto, el de mayor |V|.")
+    b: int | None = Field(default=None, description="Nodo 0-based; null es GND.")
+
+
+class LimitesFisicos(BaseModel):
+    """Ficha de aceptación; ``null`` desactiva el criterio."""
+
+    corriente_max_A: float | None = None
+    potencia_max_W: float | None = None
+    delta_v_max_V: float | None = None
+
+
+class PeticionSolucion(BaseModel):
+    netlist: str
+    metodo: str = "sor"
+    omega: float | None = Field(default=None, description="null: la Capa 4 sugiere ω.")
+    tolerancia: float = c.TOLERANCIA_POR_DEFECTO
+    max_iteraciones: int = c.MAX_ITERACIONES_POR_DEFECTO
+    limite_v: float = c.LIMITE_V_POR_DEFECTO
+    terminales: TerminalesSolucion | None = None
+    alternativas: list[str] | None = None
+    valores_ohm: list[float] | None = None
+    limites: LimitesFisicos | None = None
 
 
 @router.get("/parametros", tags=["simulacion"])
@@ -86,6 +123,36 @@ def simular(peticion: PeticionSimular) -> dict:
 def comparar(peticion: PeticionComparar) -> dict:
     """Ejecuta los 4 métodos, con series logarítmicas y conclusión automática."""
     return c.comparar(peticion.netlist, peticion.omega, peticion.tolerancia, peticion.max_iteraciones)
+
+
+@router.post("/validacion", tags=["validacion"])
+def validacion(peticion: PeticionValidacion) -> dict:
+    """Compara la simulación con las mediciones del CSV: metadatos y error por nodo."""
+    return c.validar_mediciones(
+        peticion.netlist,
+        peticion.mediciones_csv,
+        peticion.metodo,
+        peticion.omega,
+        peticion.tolerancia,
+        peticion.max_iteraciones,
+    )
+
+
+@router.post("/solucion", tags=["solucion"])
+def solucion(peticion: PeticionSolucion) -> dict:
+    """Diagnóstico, equivalente, candidatas simuladas y recomendación (contrato §7)."""
+    return c.proponer_solucion(
+        peticion.netlist,
+        peticion.metodo,
+        peticion.omega,
+        peticion.tolerancia,
+        peticion.max_iteraciones,
+        peticion.limite_v,
+        peticion.terminales.model_dump() if peticion.terminales else None,
+        peticion.alternativas,
+        peticion.valores_ohm,
+        peticion.limites.model_dump() if peticion.limites else None,
+    )
 
 
 @router.post("/exportar", tags=["simulacion"])

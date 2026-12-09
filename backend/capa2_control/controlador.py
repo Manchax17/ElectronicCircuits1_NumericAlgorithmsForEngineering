@@ -11,22 +11,35 @@ Rol responsable: líder / Capa 2.
 
 from __future__ import annotations
 
+import math
+from dataclasses import asdict
+
 from capa3_traduccion import (
     FUENTE_V,
     R_ENLACE_OHM,
     R_FUGA_OHM,
     R_SERIE_OHM,
+    TIPO_DRENAJE,
+    Candidata,
+    candidatas_drenaje,
     construir_sistema,
     describir_netlist,
     generar_malla_unificada,
+    leer_mediciones_csv,
     leer_netlist,
 )
 from capa4_metodos import (
+    EquivalenteRed,
     MatrizDispersa,
     ResultadoSolucion,
+    equivalente_norton,
+    equivalente_thevenin,
+    estimar_rama,
     gauss_seidel,
     generar_conclusion,
     jacobi,
+    seleccionar_omega_sor,
+    seleccionar_omega_ssor,
     sor,
     ssor,
     trabajo_equivalente,
@@ -35,15 +48,24 @@ from capa5_servicios import (
     COLORES,
     UMBRAL_ALERTA,
     UMBRAL_PELIGRO,
+    UMBRAL_RESIDUAL,
+    advertencias,
     clasificar_nodos,
+    comparar_mediciones,
+    evaluar_candidata,
     exportar_csv,
+    nodos_criticos,
+    resumen_simulacion,
+    seleccionar,
     series_convergencia,
+    sugerir_valores_drenaje,
     veredicto,
 )
 
 from . import demo
 from .validadores import (
     METODOS,
+    ErrorValidacion,
     validar_dimensiones,
     validar_netlist_no_vacia,
     validar_nodo_falla,
@@ -53,6 +75,11 @@ from .validadores import (
 SOLVERS = {"jacobi": jacobi, "gauss_seidel": gauss_seidel, "sor": sor, "ssor": ssor}
 NOMBRES = {"jacobi": "Jacobi", "gauss_seidel": "Gauss-Seidel", "sor": "SOR", "ssor": "SSOR"}
 USAN_OMEGA = ("sor", "ssor")
+
+ALTERNATIVAS = ("drenaje", "interconexion", "topologia")
+ALTERNATIVAS_IMPLEMENTADAS = (TIPO_DRENAJE,)
+LIMITES_FISICOS = ("corriente_max_A", "potencia_max_W", "delta_v_max_V")
+ORIENTACION_TERMINALES = "V_a − V_b; b = null es GND"
 
 TOLERANCIA_POR_DEFECTO = 1e-8
 OMEGA_POR_DEFECTO = 1.6
@@ -248,7 +275,391 @@ def comparar(
     }
 
 
+def validar_mediciones(
+    netlist: str,
+    mediciones_csv: str,
+    metodo: str = "sor",
+    omega: float = OMEGA_POR_DEFECTO,
+    tolerancia: float = TOLERANCIA_POR_DEFECTO,
+    max_iteraciones: int = MAX_ITERACIONES_POR_DEFECTO,
+) -> dict:
+    """Compara la simulación con las mediciones del CSV (Capa 3 lee, Capa 5 compara).
+
+    Lanza ``ErrorNetlist``, ``ErrorValidacion`` o ``ErrorMediciones`` si la
+    entrada no es válida.
+    """
+    simulacion = simular(netlist, metodo, omega, tolerancia, max_iteraciones)
+    potenciales = simulacion["potenciales"]
+    mediciones = leer_mediciones_csv(mediciones_csv, num_nodos=len(potenciales))
+    return {
+        "metadatos": mediciones.metadatos,
+        "comparacion": comparar_mediciones(
+            potenciales, mediciones.a_dict()["mediciones"], mediciones.incertidumbre_V
+        ),
+    }
+
+
 def exportar(potenciales: list[float], limite_v: float, metricas: dict) -> str:
     """CSV de la simulación (Capa 5)."""
     validar_parametros(limite_v=limite_v)
     return exportar_csv(potenciales, limite_v, metricas)
+
+
+# --------------------------------------------------------------------------- #
+# POST /solucion (contrato §7): orquestación de las capas 3, 4 y 5
+# --------------------------------------------------------------------------- #
+
+
+def _errores_terminales(terminales: dict, n: int) -> list[dict]:
+    """§7.2: ``a`` y ``b`` deben estar en ``0 … n−1`` y ser distintos."""
+    a, b = terminales.get("a"), terminales.get("b")
+    errores: list[dict] = []
+    for campo, valor in (("terminales.a", a), ("terminales.b", b)):
+        if valor is None:
+            continue
+        if not isinstance(valor, int) or isinstance(valor, bool) or not 0 <= valor < n:
+            errores.append(
+                {
+                    "campo": campo,
+                    "mensaje": (
+                        f"El terminal {campo[-1]} debe estar entre 0 y {n - 1} "
+                        f"(numeración 0-based); se recibió {valor}."
+                    ),
+                }
+            )
+    if not errores and a is not None and b is not None and a == b:
+        errores.append(
+            {"campo": "terminales.b", "mensaje": "Los terminales a y b no pueden ser el mismo nodo."}
+        )
+    return errores
+
+
+def _errores_alternativas(alternativas: list[str] | None) -> list[dict]:
+    """§7.2: solo se aceptan los tipos de alternativa del contrato."""
+    if alternativas is None:
+        return []
+    desconocidas = [t for t in alternativas if t not in ALTERNATIVAS]
+    if not desconocidas:
+        return []
+    return [
+        {
+            "campo": "alternativas",
+            "mensaje": (
+                f"Alternativa(s) desconocida(s): {', '.join(str(t) for t in desconocidas)}; "
+                f"use {', '.join(ALTERNATIVAS)}."
+            ),
+        }
+    ]
+
+
+def _errores_valores_ohm(valores_ohm: list[float] | None) -> list[dict]:
+    """§7.2: la lista, si llega, no puede estar vacía y exige resistencias positivas finitas y sin repetir."""
+    if valores_ohm is None:
+        return []
+    if not valores_ohm:
+        return [
+            {
+                "campo": "valores_ohm",
+                "mensaje": "Indique al menos una resistencia u omita la lista para que el servidor los proponga.",
+            }
+        ]
+    invalidos = [
+        v
+        for v in valores_ohm
+        if not (isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0)
+    ]
+    if invalidos:
+        return [
+            {
+                "campo": "valores_ohm",
+                "mensaje": (
+                    "Cada resistencia debe ser un número finito mayor que cero; se recibió "
+                    + ", ".join(str(v) for v in invalidos)
+                    + "."
+                ),
+            }
+        ]
+    # Una resistencia repetida generaría dos candidatas idénticas: se informa sobre este campo
+    # y no como error de cuerpo, para que el cliente sepa qué corregir.
+    repetidos = sorted({v for v in valores_ohm if valores_ohm.count(v) > 1})
+    if repetidos:
+        return [
+            {
+                "campo": "valores_ohm",
+                "mensaje": (
+                    "Cada resistencia debe aparecer una sola vez; se repite "
+                    + ", ".join(str(v) for v in repetidos)
+                    + "."
+                ),
+            }
+        ]
+    return []
+
+
+def _errores_limites(limites: dict) -> list[dict]:
+    """§7.2: cada límite físico es ``null`` o un número finito mayor que cero."""
+    errores: list[dict] = []
+    for clave in LIMITES_FISICOS:
+        valor = limites.get(clave)
+        if valor is None:
+            continue
+        if not (isinstance(valor, (int, float)) and not isinstance(valor, bool) and math.isfinite(valor) and valor > 0):
+            errores.append(
+                {
+                    "campo": f"limites.{clave}",
+                    "mensaje": f"El límite '{clave}' debe ser un número finito mayor que cero o null.",
+                }
+            )
+    return errores
+
+
+def _validar_solucion(terminales: dict, alternativas, valores_ohm, limites: dict, n: int) -> None:
+    """Lanza ``ErrorValidacion`` con todos los errores del §7.2 de la petición de solución."""
+    errores = [
+        *_errores_terminales(terminales, n),
+        *_errores_alternativas(alternativas),
+        *_errores_valores_ohm(valores_ohm),
+        *_errores_limites(limites),
+    ]
+    if errores:
+        raise ErrorValidacion(errores)
+
+
+def _seleccionar_omega(metodo: str, matriz: MatrizDispersa, omega_manual: float | None) -> tuple[float | None, float | None]:
+    """ω sugerido y efectivo del bloque ``simulacion`` (§7.4).
+
+    Si la petición no fija ω, lo propone la Capa 4. Jacobi y Gauss-Seidel no
+    usan ω, así que ambos valores son ``None``.
+    """
+    if metodo == "sor":
+        seleccion = seleccionar_omega_sor(matriz, omega_manual)
+    elif metodo == "ssor":
+        seleccion = seleccionar_omega_ssor(matriz, omega_manual)
+    else:
+        return None, None
+    return seleccion.omega_sugerido, seleccion.omega_efectivo
+
+
+def _omega_de_resolucion(omega_efectivo: float | None) -> float:
+    """``_resolver`` siempre exige un número; solo SOR y SSOR lo usan."""
+    return 1.0 if omega_efectivo is None else omega_efectivo
+
+
+def _metricas_solucion(
+    metodo: str, resultado: ResultadoSolucion, omega_sugerido: float | None, omega_efectivo: float | None
+) -> dict:
+    """Métricas del bloque ``simulacion`` (§7.4), sin ``historial`` ni nombre del método."""
+    return {
+        "convergio": resultado.convergio,
+        "iteraciones": resultado.iteraciones,
+        "trabajo_equivalente": trabajo_equivalente(metodo, resultado.iteraciones),
+        "residual_max": resultado.residual_max,
+        "tiempo_s": resultado.tiempo_s,
+        "omega_sugerido": omega_sugerido,
+        "omega_efectivo": omega_efectivo,
+    }
+
+
+def _simular_candidata(
+    netlist: str,
+    metodo: str,
+    tolerancia: float,
+    max_iteraciones: int,
+    limite_v: float,
+    omega_sugerido: float | None,
+    omega_efectivo: float | None,
+) -> dict:
+    """Re-parsea la netlist candidata y la simula con los parámetros de la original."""
+    estructura = describir_netlist(netlist)
+    resultado = _resolver(
+        metodo, construir_sistema(netlist), tolerancia, _omega_de_resolucion(omega_efectivo), max_iteraciones
+    )
+    return resumen_simulacion(
+        resultado.potenciales,
+        estructura,
+        limite_v,
+        _metricas_solucion(metodo, resultado, omega_sugerido, omega_efectivo),
+    )
+
+
+def _equivalente(
+    matriz: MatrizDispersa, terminal_a: int, terminal_b: int | None, tolerancia: float, max_iteraciones: int
+) -> tuple[dict, EquivalenteRed | None]:
+    """Bloque ``equivalente`` (§7.3) y el objeto de la Capa 4, si se pudo calcular.
+
+    Un equivalente inválido no es un 422: se informa con ``valido = false`` y
+    la generación de candidatas continúa con los ``valores_ohm`` recibidos.
+    """
+    try:
+        calculado = equivalente_thevenin(matriz, terminal_a, terminal_b, tolerancia, max_iteraciones)
+    except ValueError as exc:
+        return (
+            {
+                "valido": False,
+                "vth_V": None,
+                "rth_ohm": None,
+                "i_norton_A": None,
+                "r_norton_ohm": None,
+                "convergio": False,
+                "residual_max": None,
+                "motivo": str(exc),
+            },
+            None,
+        )
+    i_norton, r_norton = equivalente_norton(calculado)
+    return (
+        {
+            "valido": True,
+            "vth_V": calculado.vth,
+            "rth_ohm": calculado.rth,
+            "i_norton_A": i_norton,
+            "r_norton_ohm": r_norton,
+            "convergio": calculado.convergio,
+            "residual_max": calculado.residual_max,
+            "motivo": None,
+        },
+        calculado,
+    )
+
+
+def _evaluar_drenaje(
+    candidata: Candidata,
+    equivalente: EquivalenteRed | None,
+    original: dict,
+    limites: dict,
+    metodo: str,
+    tolerancia: float,
+    max_iteraciones: int,
+    limite_v: float,
+    omega_sugerido: float | None,
+    omega_efectivo: float | None,
+) -> dict:
+    """Capa 4 estima y simula la candidata de la Capa 3; Capa 5 la evalúa.
+
+    La aceptación usa la simulación de la malla completa, nunca la estimación
+    local. No se incluye la ``estructura`` completa (§7.6, decisión 5).
+    """
+    simulacion = _simular_candidata(
+        candidata.netlist, metodo, tolerancia, max_iteraciones, limite_v, omega_sugerido, omega_efectivo
+    )
+    cambio = candidata.cambios[0]
+    estimacion = None if equivalente is None else asdict(estimar_rama(equivalente, cambio.ohmios_nominal))
+    evaluada = evaluar_candidata(candidata.a_dict(), simulacion, original, limites, UMBRAL_RESIDUAL)
+    return {
+        "id": evaluada["id"],
+        "tipo": evaluada["tipo"],
+        "cambios": evaluada["cambios"],
+        "netlist": evaluada["netlist"],
+        "estimacion": estimacion,
+        "simulacion": evaluada["simulacion"],
+        "rama": evaluada["rama"],
+        "comparacion": evaluada["comparacion"],
+        "criterios": evaluada["criterios"],
+        "aceptada": evaluada["aceptada"],
+        "motivo_rechazo": evaluada["motivo_rechazo"],
+    }
+
+
+def proponer_solucion(
+    netlist: str,
+    metodo: str = "sor",
+    omega: float | None = None,
+    tolerancia: float = TOLERANCIA_POR_DEFECTO,
+    max_iteraciones: int = MAX_ITERACIONES_POR_DEFECTO,
+    limite_v: float = LIMITE_V_POR_DEFECTO,
+    terminales: dict | None = None,
+    alternativas: list[str] | None = None,
+    valores_ohm: list[float] | None = None,
+    limites: dict | None = None,
+) -> dict:
+    """Genera y evalúa alternativas correctivas (contrato §7).
+
+    Orden del §7.1: simular la original, diagnosticar los nodos críticos,
+    calcular el equivalente visto desde los terminales, generar las netlists
+    candidatas, simular cada una completa y recomendar la que cumple. Los
+    parámetros del método son los mismos para la original y las candidatas.
+    Un equivalente inválido se informa en ``equivalente.valido`` y no es 422.
+
+    Raises:
+        ErrorValidacion: si la petición infringe el §7.2.
+        ErrorNetlist: si la netlist no se puede leer.
+    """
+    validar_netlist_no_vacia(netlist)
+    validar_parametros(
+        metodo=metodo, tolerancia=tolerancia, omega=omega, max_iteraciones=max_iteraciones, limite_v=limite_v
+    )
+    leida = leer_netlist(netlist)
+    estructura = describir_netlist(leida)
+    limites = {clave: (limites or {}).get(clave) for clave in LIMITES_FISICOS}
+    _validar_solucion(terminales or {}, alternativas, valores_ohm, limites, estructura["n"])
+    if alternativas is None:
+        alternativas = [TIPO_DRENAJE]
+
+    sistema = construir_sistema(leida)
+    matriz = _matriz(sistema)
+    omega_sugerido, omega_efectivo = _seleccionar_omega(metodo, matriz, omega)
+    resultado = _resolver(metodo, sistema, tolerancia, _omega_de_resolucion(omega_efectivo), max_iteraciones)
+    original = resumen_simulacion(
+        resultado.potenciales,
+        estructura,
+        limite_v,
+        _metricas_solucion(metodo, resultado, omega_sugerido, omega_efectivo),
+    )
+
+    terminales = terminales or {}
+    b = terminales.get("b")
+    a = terminales.get("a")
+    if a is None:
+        a = max(range(len(resultado.potenciales)), key=lambda i: abs(resultado.potenciales[i]))
+
+    equivalente, calculado = _equivalente(matriz, a, b, tolerancia, max_iteraciones)
+    if valores_ohm is not None:
+        valores = list(valores_ohm)
+    elif calculado is None:
+        valores = []
+    else:
+        valores = sugerir_valores_drenaje(calculado.vth, calculado.rth, limite_v)
+
+    candidatas = []
+    if TIPO_DRENAJE in alternativas and valores:
+        candidatas = [
+            _evaluar_drenaje(
+                candidata, calculado, original, limites, metodo, tolerancia,
+                max_iteraciones, limite_v, omega_sugerido, omega_efectivo,
+            )
+            for candidata in candidatas_drenaje(netlist, a, valores, b)
+        ]
+    seleccion = seleccionar(candidatas)
+
+    avisos = advertencias(limites)
+    pendientes = [t for t in alternativas if t not in ALTERNATIVAS_IMPLEMENTADAS]
+    if pendientes:
+        avisos.append(
+            f"Las alternativas {', '.join(pendientes)} todavía no están implementadas; "
+            "solo se generan drenajes (A)."
+        )
+
+    return {
+        "parametros": {
+            "metodo": metodo,
+            "tolerancia": tolerancia,
+            "max_iteraciones": max_iteraciones,
+            "limite_v": limite_v,
+            "limites": limites,
+        },
+        "original": {"netlist": netlist, "simulacion": original},
+        "nodos_criticos": nodos_criticos(original, estructura),
+        "terminales": {
+            "a": a,
+            "b": b,
+            "a_netlist": a + 1,
+            "b_netlist": 0 if b is None else b + 1,
+            "orientacion": ORIENTACION_TERMINALES,
+        },
+        "equivalente": equivalente,
+        "candidatas": candidatas,
+        "recomendada": seleccion["recomendada"],
+        "resultado": seleccion["resultado"],
+        "razon_seleccion": seleccion["razon_seleccion"],
+        "advertencias": avisos,
+    }
