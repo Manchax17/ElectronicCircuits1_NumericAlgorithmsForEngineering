@@ -1,10 +1,10 @@
 # Propuestas de solución
 
-> **ESTADO: PENDIENTE DE IMPLEMENTACIÓN.**
+> **ESTADO AL 8 DE DICIEMBRE DE 2026: PIEZAS IMPLEMENTADAS, ENDPOINT PENDIENTE.**
 >
-> El sistema actual identifica nodos en alerta o peligro y calcula el veredicto global, pero **no genera automáticamente propuestas correctivas**, no crea netlists modificadas, no simula alternativas ni compara el circuito original con el modificado. Este documento describe el futuro módulo y sus criterios; no debe interpretarse como una funcionalidad existente.
+> Las capas 3, 4 y 5 y la vista Solución ya implementan el módulo para la alternativa de drenaje (A), según el contrato de [`contrato_api.md`](contrato_api.md) §7 (PR #19–#25). **Falta la ruta `POST /solucion` en la Capa 2.** Hasta que exista, la aplicación no genera propuestas con datos reales: la vista Solución lo avisa y, solo en desarrollo, ofrece el ejemplo 3×3 de §10. El estado por componente está en §12.
 
-## 1. Objetivo del futuro módulo
+## 1. Objetivo del módulo
 
 Transformar GroundSafe Analytics de una herramienta exclusivamente diagnóstica en una herramienta de apoyo a la toma de decisiones de ingeniería. El módulo deberá:
 
@@ -28,7 +28,7 @@ A partir de los resultados de `POST /simular`:
 - registrar su posición dentro de la malla cuando exista `.malla`;
 - conservar el límite y los parámetros del método usados en la simulación original.
 
-La base actual ya devuelve `nodos`, `estructura.enlaces`, `estructura.fugas` y `estructura.ecuaciones`. Lo que falta es el flujo que selecciona nodos/terminales y genera propuestas a partir de ellos.
+La Capa 5 implementa esta selección en `nodos_criticos` (`capa5_servicios/solucion.py`), que ordena los nodos por \(|V|\) de mayor a menor. Por defecto, el terminal \(a\) es el nodo de mayor \(|V|\) y \(b\) es GND (contrato §7.2).
 
 ## 3. Obtención del equivalente de Thévenin
 
@@ -126,7 +126,7 @@ La comparación debe verificar **toda la malla**, no únicamente el nodo sobre e
 
 ## 9. Presentación de soluciones al usuario
 
-Se define conceptualmente una futura sección de la interfaz, **no implementada durante esta reorganización**, que permita visualizar:
+La vista `frontend/src/views/Solucion.tsx` (PR #25) se abre desde Simulación con **Proponer solución**. Muestra:
 
 - problema detectado;
 - equivalente de Thévenin;
@@ -137,11 +137,13 @@ Se define conceptualmente una futura sección de la interfaz, **no implementada 
 - comparación cuantitativa;
 - justificación de la alternativa recomendada.
 
-La vista deberá distinguir claramente lo calculado de lo estimado y no declarar una solución válida si el solver no convergió o si la alternativa no cumple el criterio acordado.
+La vista separa lo calculado (simulación de la malla completa) de lo estimado (Thévenin). No declara válida una candidata que no convergió o que no cumple el criterio. También resalta la rama nueva en el banco virtual y permite descargar la netlist de cada candidata.
 
-## 10. Ejemplo numérico de referencia (no implementado como funcionalidad)
+## 10. Ejemplo numérico de referencia
 
-El siguiente ejemplo sirve para ilustrar la viabilidad del enfoque. Se obtuvo manualmente con el solver existente sobre la malla 3×3 de `datos/malla_3x3.json`, con fuente de 5 V + 220 Ω, falla en el nodo 4, \(\omega=1.6\), tolerancia `1e-8` y límite didáctico de 4 V. **No es una funcionalidad implementada ni una medición física.**
+El siguiente ejemplo ilustra el enfoque. Se obtuvo manualmente con el solver existente sobre la malla 3×3 de `datos/malla_3x3.json`, con fuente de 5 V + 220 Ω, falla en el nodo 4, \(\omega=1.6\), tolerancia `1e-8` y límite didáctico de 4 V. **No es una medición física.**
+
+Con las reglas del contrato §7.5, la Capa 5 obtiene \(R_{Th} = 188.72\ \Omega\) y \(R_d \approx 555\ \Omega\), y propone 560, 470 y 390 Ω. El ejemplo de desarrollo de la vista Solución (`frontend/src/datos/solucion_ejemplo.json`, generado con `datos/generar_solucion_ejemplo.py`) recomienda A-470, rechaza A-560 y acepta A-390, en coherencia con la tabla.
 
 | Variante simulada | Máximo respecto a GND | Seguro / alerta / peligro |
 | --- | ---: | ---: |
@@ -165,18 +167,20 @@ Este ejemplo muestra que una modificación resistiva puede reducir el potencial 
 
 ## 12. Dependencias y estado
 
-| Componente | Estado actual |
-| --- | --- |
-| Identificación de nodos en alerta/peligro | Base disponible en `nodos` y `veredicto`; falta el flujo de selección y propuesta. |
-| Equivalente de Thévenin de la red | No implementado. |
-| Equivalente de Norton de la red | No implementado. |
-| Generación de propuestas | No implementado. |
-| Netlist modificada | Implementado en `capa3_traduccion/candidatas.py`: drenaje (A) e interconexión (B) por una rama resistiva, con la original intacta, cambio registrado y validación con `leer_netlist`. Falta conectarlo al endpoint. |
-| Simulación de alternativas | Los solvers existen; falta la orquestación automática. |
-| Comparación original/modificada | No implementada como endpoint ni como vista. |
-| Visualización de soluciones | No implementada; solo existen mockups y directorios vacíos. |
+| Componente | Capa | Estado al 8-dic-2026 |
+| --- | --- | --- |
+| Nodos críticos | 5 | Implementado: `nodos_criticos` en `capa5_servicios/solucion.py` (PR #24). |
+| Equivalente de Thévenin de la red | 4 | Implementado: `equivalente_thevenin` en `capa4_metodos/equivalentes.py` (PR #19). |
+| Equivalente de Norton de la red | 4 | Implementado: `equivalente_norton` (PR #19). |
+| Generación de propuestas | 5 | Implementado para el drenaje (A): `sugerir_valores_drenaje` da valores E12 a partir de \(R_{Th}\) (PR #24). B y C dependen del acuerdo de §7.6. |
+| Netlist modificada | 3 | Implementado: `candidata_rama` y `candidatas_drenaje` en `capa3_traduccion/candidatas.py` (PR #23). Admite drenaje (A) e interconexión (B), deja la original intacta, registra el cambio y valida con `leer_netlist`. |
+| Estimación y verificación local de la rama | 4 | Implementado: `estimar_rama` y `verificar_rama` en `capa4_metodos/modificaciones.py` (PR #20). |
+| Evaluación, criterios y selección | 5 | Implementado: `evaluar_candidata`, `seleccionar` y `advertencias` (PR #24). |
+| Visualización de soluciones | 1 | Implementada: `frontend/src/views/Solucion.tsx` (PR #25). |
+| **Orquestación y ruta `POST /solucion`** | **2** | **Pendiente.** Debe simular la original y cada candidata con los mismos parámetros y unir los bloques según §7.3. |
+| Puntos abiertos del contrato (§7.6) | 2 y 5 | Pendiente de acuerdo: ruta, umbral del residual, límites físicos, verificación por netlist y alcance de B y C. |
 
-La implementación futura deberá respetar el desacoplamiento de capas descrito en [`arquitectura.md`](arquitectura.md) y el contrato de [`contrato_api.md`](contrato_api.md).
+La implementación deberá respetar el desacoplamiento de capas descrito en [`arquitectura.md`](arquitectura.md) y el contrato de [`contrato_api.md`](contrato_api.md).
 
 ## 13. Documentos relacionados
 

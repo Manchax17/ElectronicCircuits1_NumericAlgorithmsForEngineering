@@ -85,7 +85,7 @@ El análisis nodal no admite fuentes de tensión ideales. La Capa 3 transforma c
 - una conductancia `1/220 S` entre los dos bornes (suma a la diagonal del nodo 5 o a la diagonal de ambos nodos si ninguno es tierra);
 - una fuente de corriente de `5/220 A ≈ 22.73 mA` que entra por el borne +.
 
-Esta transformación es una operación local sobre una fuente con su resistencia en serie. **No** es el equivalente de Thévenin/Norton de una red completa desde dos terminales; esa funcionalidad está pendiente y se describe en [`modelo_matematico.md`](modelo_matematico.md) y [`propuestas_de_solucion.md`](propuestas_de_solucion.md).
+Esta transformación es una operación local sobre una fuente con su resistencia en serie. **No** es el equivalente de Thévenin/Norton de una red completa desde dos terminales; ese cálculo lo hace `equivalente_thevenin` de la Capa 4 y se describe en [`modelo_matematico.md`](modelo_matematico.md) y [`propuestas_de_solucion.md`](propuestas_de_solucion.md).
 
 La resistencia en serie debe ser positiva y cuenta como camino resistivo a tierra. Con los parámetros unificados (enlaces de 1 kΩ, fugas de 10 kΩ), la malla 3×3 se escribe así (es lo que produce `generar_malla_unificada(3, 3, 4)` y lo que guarda `datos/malla_3x3.json`):
 

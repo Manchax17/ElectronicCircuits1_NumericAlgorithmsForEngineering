@@ -208,18 +208,21 @@ El contrato interno entre la Capa 3 y la Capa 4 es un diccionario serializable:
 - El banco virtual que representa la netlist cargada.
 - El Modo Demo de la malla 50×50 precalculada.
 - Los mockups de `docs/mockups/`.
+- Sprint 3: importar y guardar `.net`/`.txt` y exportar en PNG la curva de convergencia (PR #26 y #27).
+- Sprint 3, Capa 4: equivalentes de Thévenin y Norton de la red, `estimar_rama`/`verificar_rama` y la selección de ω (PR #17–#21).
+- Sprint 3, Capa 3: netlists candidatas (`candidatas.py`) y lectura del CSV de mediciones (`mediciones.py`) (PR #23 y #28).
+- Sprint 3, Capa 5: nodos críticos, evaluación y selección de candidatas (`solucion.py`), y comparación entre simulación y medición (`validacion.py`) (PR #24 y #28).
+- Sprint 3, Capa 1: las vistas Solución, Validación y Casos de estudio (PR #25, #29 y #30), y el manual de usuario (PR #31).
 
 ### Definidos solo por contrato o estructura preliminar
 
 - `backend/capa2_control/contrato_traza.py`: tipos `PasoSOR` y `VecinoUsado` para una futura traza detallada. **No está conectado a la API ni al solver.**
 - `frontend/src/contratoTraza.ts`: espejo TypeScript del contrato anterior.
 - `frontend/src/components/EsqueletoTraza.tsx`: ranura de interfaz deliberadamente no montada.
-- `frontend/src/views/CasosReales/` y `frontend/src/views/Validacion/`: directorios vacíos (solo `.gitkeep`), sin vista implementada.
-- El equivalente de Thévenin/Norton de una red completa desde dos terminales: **no implementado**. Solo existe la transformación local de una fuente `V` con resistencia en serie a su equivalente Norton.
-- La generación de propuestas correctivas, netlists modificadas, simulación automática de alternativas y comparación original/modificada: **no implementadas**.
-- Los endpoints `/veredicto`, `/validar` o `/solucion`: **no existen**. El veredicto se calcula dentro de `/simular`.
-- El montaje físico y las mediciones reales: **pendientes**.
-- La importación/exportación de archivos `.net` o `.txt`, la exportación PNG de convergencia y la integración con Tinkercad más allá de un enlace externo opcional: **no implementadas**.
+- `POST /solucion` (contrato en [`contrato_api.md`](contrato_api.md) §7) y `POST /validacion` (propuesta en [`formato_mediciones.md`](formato_mediciones.md) §4): **las rutas de la Capa 2 no existen**. Las capas 3, 4 y 5 y las vistas ya están implementadas. Mientras tanto, las vistas Solución y Validación muestran *pendiente*.
+- El endpoint `/veredicto`: **no existe**. El veredicto se calcula dentro de `/simular`.
+- El montaje físico, sus mediciones y su foto, y los escenarios de `frontend/src/datos/casos_estudio.json`: **pendientes**.
+- La integración con Tinkercad más allá de un enlace externo opcional: **no implementada**.
 
 ## 12. Diagrama de comunicación entre las cinco capas
 
@@ -273,5 +276,5 @@ flowchart TB
 - [`formato_netlist.md`](formato_netlist.md): sintaxis y validaciones de la netlist.
 - [`modelo_matematico.md`](modelo_matematico.md): fundamentos de `G·V = b`, métodos y equivalentes.
 - [`diagnostico_electrico.md`](diagnostico_electrico.md): funcionamiento del diagnóstico y del semáforo.
-- [`propuestas_de_solucion.md`](propuestas_de_solucion.md): módulo futuro de propuestas correctivas.
+- [`propuestas_de_solucion.md`](propuestas_de_solucion.md): módulo de propuestas correctivas y su estado.
 - [`funcionalidades_pendientes.md`](funcionalidades_pendientes.md): inventario de tareas pendientes.

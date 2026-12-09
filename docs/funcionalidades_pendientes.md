@@ -4,13 +4,17 @@ Inventario organizado por componente funcional y prioridad, no por sprint. Cada 
 
 Las prioridades son una propuesta organizativa y pueden ajustarse según las dependencias técnicas.
 
+> **Estado verificado al 8 de diciembre de 2026 (cierre del Sprint 3, PR #16–#31 fusionadas en `develop`).**
+>
+> Las capas 1, 3, 4 y 5 ya contienen las piezas del diagnóstico y de la propuesta de solución. Lo que más bloquea es la Capa 2: **no existen las rutas `POST /solucion` ni `POST /validacion`**, así que las vistas Solución y Validación muestran *pendiente* en lugar de resultados reales. Además faltan los datos del montaje físico (V1, V2) y los escenarios de casos de estudio (V4).
+
 ---
 
 ## Prioridad alta — Diagnóstico y propuestas correctivas
 
 ### A1. Cálculo automático del equivalente de Thévenin
 
-- **Estado actual:** no implementado. Solo existe la transformación local de una fuente `V` con resistencia en serie a Norton.
+- **Estado actual:** implementado en la Capa 4 (`capa4_metodos/equivalentes.py`, `equivalente_thevenin`). Resuelve dos sistemas con SOR, sin invertir `G`. Tiene pruebas en `tests/test_equivalentes.py` (PR #19). **Pendiente:** exponerlo por `POST /solucion` (Capa 2).
 - **Objetivo:** obtener \(V_{Th}\) y \(R_{Th}\) de la red vista desde dos terminales seleccionados.
 - **Dependencias:** matriz de conductancias, solvers existentes, definición de terminales y orientación.
 - **Componentes afectados:** Capa 3 (acceso a `G` y `b`), Capa 4 (reutilización de solvers), Capa 2 (orquestación y contrato), Capa 5 (presentación de resultados).
@@ -22,7 +26,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### A2. Cálculo del equivalente Norton de una red
 
-- **Estado actual:** no implementado a nivel de red. La transformación local de fuentes `V` sí existe.
+- **Estado actual:** implementado en la Capa 4 (`equivalente_norton`, PR #19). Si \(R_{Th}\) no es positiva y finita, `equivalente_thevenin` lanza un error explícito. **Pendiente:** exponerlo por `POST /solucion` (Capa 2).
 - **Objetivo:** calcular \(I_N\) y \(R_N\) de la red desde dos terminales.
 - **Dependencias:** A1.
 - **Componentes afectados:** Capa 3, Capa 4, Capa 2, Capa 5.
@@ -33,7 +37,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### A3. Selección de nodos y terminales críticos
 
-- **Estado actual:** parcial. `POST /simular` ya devuelve nodos clasificados y `estructura.nodo_falla`, pero no existe un flujo para seleccionar un par de terminales ni una región crítica.
+- **Estado actual:** parcial. La Capa 5 identifica los nodos críticos (`capa5_servicios/solucion.py`, `nodos_criticos`, PR #24). El contrato §7 toma por defecto como terminal `a` el nodo de mayor \(|V|\), con `b` en GND. La vista Solución muestra los terminales analizados. **Pendiente:** la ruta `POST /solucion` (Capa 2) y, si se desea, la elección manual de terminales en la interfaz.
 - **Objetivo:** permitir elegir nodos en alerta/peligro y definir los terminales \(a\), \(b\) para el análisis.
 - **Dependencias:** resultados de simulación, estructura 0-based.
 - **Componentes afectados:** Capa 2 (nuevo contrato), Capa 1 (selección visual).
@@ -45,7 +49,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### A4. Generación de propuestas correctivas
 
-- **Estado actual:** no implementado. El sistema solo diagnostica.
+- **Estado actual:** implementado para el drenaje a GND (alternativa A). `sugerir_valores_drenaje` propone tres valores E12 a partir de \(R_{Th}\) (Capa 5, PR #24). La interconexión (B) solo existe como generador de netlist en la Capa 3. La modificación de topología (C) no está implementada. **Pendiente:** la ruta `POST /solucion` (Capa 2) y el acuerdo sobre el alcance de B y C (contrato §7.6).
 - **Objetivo:** proponer modificaciones resistivas representables en el modelo actual.
 - **Dependencias:** A1–A3, criterio de aceptación definido por el usuario/docente.
 - **Componentes afectados:** Capa 2 (orquestación), Capa 3 (netlists), Capa 4 (simulación), Capa 5 (comparación).
@@ -57,7 +61,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### A5. Generación de netlists modificadas
 
-- **Estado actual:** el parser y el generador de mallas existen, pero no hay generación automática de alternativas.
+- **Estado actual:** implementado en `capa3_traduccion/candidatas.py` (`candidata_rama`, `candidatas_drenaje`, PR #23), con pruebas en `tests/test_capa3_candidatas.py`. La original no se modifica, la rama nueva recibe el siguiente `R<n>` libre y cada candidata se valida con `leer_netlist`.
 - **Objetivo:** representar cada propuesta como una netlist nueva sin alterar la original.
 - **Dependencias:** A4, [`formato_netlist.md`](formato_netlist.md).
 - **Componentes afectados:** Capa 3, Capa 2.
@@ -69,7 +73,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### A6. Simulación automática de alternativas
 
-- **Estado actual:** los cuatro solvers existen, pero no hay un flujo que simule alternativas generadas.
+- **Estado actual:** las piezas existen: los cuatro solvers, `estimar_rama` y `verificar_rama` (Capa 4, PR #20), y `resumen_simulacion` (Capa 5). **Pendiente:** la orquestación en la Capa 2, que debe simular la original y cada candidata con los mismos parámetros dentro de `POST /solucion`.
 - **Objetivo:** ejecutar la simulación de cada propuesta con los métodos existentes.
 - **Dependencias:** A5.
 - **Componentes afectados:** Capa 2, Capa 4.
@@ -81,7 +85,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### A7. Comparación del estado original y modificado
 
-- **Estado actual:** no implementada como endpoint ni como vista. La comparación manual es posible con el solver, pero no está automatizada.
+- **Estado actual:** implementada en la Capa 5 (`evaluar_candidata`, `seleccionar`, `advertencias`, PR #24). Evalúa la malla completa con el mismo límite, aplica los criterios de aceptación e informa `sin_solucion` si ninguna candidata cumple. La vista Solución la muestra (PR #25). **Pendiente:** la ruta `POST /solucion` (Capa 2).
 - **Objetivo:** comparar cuantitativamente la malla original y cada alternativa.
 - **Dependencias:** A6.
 - **Componentes afectados:** Capa 2, Capa 5, Capa 1.
@@ -93,7 +97,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### A8. Visualización de propuestas de solución
 
-- **Estado actual:** no implementada. `frontend/src/views/CasosReales/` y `frontend/src/views/Validacion/` están vacíos; no existe una vista de solución.
+- **Estado actual:** implementada en `frontend/src/views/Solucion.tsx` (PR #25), según el contrato §7. Muestra los nodos críticos, los equivalentes, la tabla de candidatas, los mapas original y modificado, los criterios, la rama nueva resaltada en el banco virtual y la descarga de la netlist candidata. Mientras falte `POST /solucion`, la vista lo avisa y solo en desarrollo ofrece un ejemplo 3×3 (`frontend/src/datos/solucion_ejemplo.json`).
 - **Objetivo:** mostrar problema, equivalentes, propuestas, circuito original/modificado, mapas de calor y comparación.
 - **Dependencias:** A1–A7, contrato de API extendido.
 - **Componentes afectados:** Capa 1, Capa 2.
@@ -156,7 +160,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### M5. Evaluación del parámetro de relajación ω
 
-- **Estado actual:** ω es un parámetro manual validado en `(0, 2)`. No existe un estudio automático de ω ni una curva de iteraciones contra ω.
+- **Estado actual:** parcial. `capa4_metodos/seleccion_omega.py` (PR #21) registra cada ω ensayado con sus iteraciones (`evaluaciones`) y mide aparte el tiempo de selección (`tiempo_seleccion_s`). En la API y en la interfaz, ω sigue siendo manual y validado en `(0, 2)`. No hay una curva de iteraciones contra ω.
 - **Objetivo:** evaluar el efecto de ω en SOR y SSOR para una misma matriz.
 - **Dependencias:** solvers SOR/SSOR, presupuesto de ejecuciones.
 - **Componentes afectados:** Capa 4 (análisis), Capa 2 (orquestación), Capa 5 (series), Capa 1 (gráfica).
@@ -168,7 +172,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### M6. Estrategias de ajuste de ω para SOR y SSOR
 
-- **Estado actual:** no implementadas. La guía técnica propone usar la fórmula de Young y una semilla amortiguada para SSOR, pero no hay código.
+- **Estado actual:** implementadas en la Capa 4 (`omega.py` y `seleccion_omega.py`, PR #17 y #21). `comprobar_hipotesis_young` verifica las hipótesis. `seleccionar_omega_sor` usa Young si se cumplen y, si no, un barrido. `seleccionar_omega_ssor` parte de la semilla amortiguada. Cada resultado devuelve `omega_sugerido`, `omega_efectivo` y `estrategia`. **Pendiente:** conectarlo a la Capa 2. El contrato §7 prevé `omega: null` en `POST /solucion`.
 - **Objetivo:** proponer un ω candidato con hipótesis explícitas y, si no se pueden justificar, usar un barrido medido.
 - **Dependencias:** M5.
 - **Componentes afectados:** Capa 4, Capa 2.
@@ -178,7 +182,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
   - la estimación es dispersa y sin NumPy en producción;
   - el modo automático no cambia el comportamiento de las ejecuciones manuales.
 
-> Fórmulas de referencia, aún no implementadas:
+> Fórmulas de referencia, implementadas en `seleccion_omega.py`:
 >
 > \[
 > B_J = I - D^{-1}G,\qquad
@@ -199,7 +203,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### V1. Montaje físico experimental
 
-- **Estado actual:** pendiente. No hay evidencia de un montaje físico en el repositorio.
+- **Estado actual:** pendiente. No hay evidencia de un montaje físico en el repositorio. La vista Validación ya reserva el lugar de la foto (`frontend/public/validacion/montaje_3x3.jpg`), que todavía no existe.
 - **Objetivo:** construir la malla 3×3 nominal y medir los nueve potenciales respecto a GND.
 - **Dependencias:** componentes físicos, instrumentos, protocolo de medición.
 - **Componentes afectados:** documentación, datos, validación.
@@ -211,7 +215,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### V2. Registro de mediciones reales
 
-- **Estado actual:** pendiente. No existe `datos/mediciones_montaje_v1.csv` versionado. El archivo local `datos/resultados_sor.csv` es una exportación de resultados calculados, no una medición física.
+- **Estado actual:** formato listo y datos pendientes. La plantilla `datos/mediciones_3x3.csv` está versionada sin valores, y su formato se describe en [`formato_mediciones.md`](formato_mediciones.md) (PR #28). La Capa 3 la lee con `leer_mediciones_csv`. Faltan las nueve lecturas del montaje, el instrumento, la fecha y la incertidumbre.
 - **Objetivo:** conservar las mediciones en un CSV independiente y trazable.
 - **Dependencias:** V1.
 - **Componentes afectados:** `datos/`, documentación.
@@ -222,7 +226,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### V3. Comparación entre resultados teóricos, numéricos y experimentales
 
-- **Estado actual:** no implementada. No existe `/validar` ni una vista de validación; `frontend/src/views/Validacion/` está vacío.
+- **Estado actual:** parcial. La Capa 5 (`capa5_servicios/validacion.py`, `comparar_mediciones`, PR #28) ya calcula el error firmado, el absoluto y el relativo (este último se omite por debajo del umbral), con media y máximo. La vista `frontend/src/views/Validacion/Validacion.tsx` está implementada (PR #29) y muestra *pendiente* sin datos. **Pendiente:** la ruta `POST /validacion` (Capa 2) y las mediciones (V2).
 - **Objetivo:** comparar la solución calculada con la medición física.
 - **Dependencias:** V1, V2, solver.
 - **Componentes afectados:** Capa 2 (posible endpoint), Capa 5 (métricas), Capa 1 (vista).
@@ -234,7 +238,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### V4. Casos de estudio de aplicación
 
-- **Estado actual:** parcial. Existen plantillas sintéticas 3×3, 10×10, 20×20 y 50×50, pero no hay una vista de casos ni escenarios documentados con ubicación de falla y densidad.
+- **Estado actual:** parcial. La vista `frontend/src/views/CasosReales/CasosReales.tsx` está implementada (PR #30). Resuelve cada caso con `POST /malla` o con su netlist, y muestra el mapa y el veredicto con los mismos parámetros. **Pendiente:** definir los tres escenarios (tamaño, nodo de falla y densidad) y la justificación del límite en `frontend/src/datos/casos_estudio.json`, que hoy tiene los tres huecos vacíos.
 - **Objetivo:** definir al menos tres escenarios comparables.
 - **Dependencias:** generador de mallas, solver, criterio de aceptación.
 - **Componentes afectados:** datos, Capa 1, documentación.
@@ -269,7 +273,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### O2. Endpoint `/validar`
 
-- **Estado actual:** no existe.
+- **Estado actual:** no existe la ruta. El frontend ya llama a `POST /validacion` con `{netlist, mediciones_csv, metodo, omega, tolerancia, max_iteraciones}` y espera `{metadatos, comparacion}`. La secuencia propuesta para el controlador está en [`formato_mediciones.md`](formato_mediciones.md) §4. Las capas 3 y 5 ya están implementadas.
 - **Objetivo:** comparar potenciales simulados con mediciones.
 - **Dependencias:** V2, V3.
 - **Componentes afectados:** Capa 2, Capa 5, Capa 1.
@@ -277,7 +281,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### O3. Importación y exportación de archivos `.net` o `.txt`
 
-- **Estado actual:** no implementado. Solo se pega texto en la interfaz y se descarga CSV de resultados.
+- **Estado actual:** implementado en el Inicio (PR #26) con los botones «Importar .net / .txt» y «Guardar .net». Una netlist inválida no reemplaza la vigente. Ejemplo: `datos/red_irregular.net`.
 - **Objetivo:** importar/exportar netlists recuperables.
 - **Dependencias:** parser existente.
 - **Componentes afectados:** Capa 1, Capa 2.
@@ -285,7 +289,7 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### O4. Exportación PNG de la gráfica de convergencia
 
-- **Estado actual:** no implementada. Existe CSV y la gráfica en pantalla.
+- **Estado actual:** implementada (PR #27). El botón «Descargar PNG» guarda la curva de convergencia mostrada, con su título, sobre fondo blanco.
 - **Objetivo:** descargar la gráfica como imagen.
 - **Dependencias:** componente de gráfica.
 - **Componentes afectados:** Capa 1.
@@ -309,13 +313,28 @@ Las prioridades son una propuesta organizativa y pueden ajustarse según las dep
 
 ### O7. Manual de usuario y guía de demostración
 
-- **Estado actual:** no hay un manual de usuario versionado en `docs/`.
+- **Estado actual:** implementado en [`manual_usuario.md`](manual_usuario.md) (PR #31), con instalación, recorrido de las vistas, lectura del semáforo, limitaciones y la lista de pruebas de interfaz UI-01…UI-20. **Pendiente:** repetir esas pruebas cuando existan `POST /solucion`, `POST /validacion` y los datos de V1, V2 y V4.
 - **Objetivo:** permitir que una persona sin formación reproduzca la demo y lea los resultados.
 - **Dependencias:** funcionalidades estables.
 - **Componentes afectados:** documentación.
 - **Criterios de aceptación:** instalación desde cero, recorrido de las vistas, lectura del semáforo y limitaciones explicadas.
 
 ---
+
+## Resumen de estado al cierre del Sprint 3
+
+| Entrada | Estado | Qué falta |
+| --- | --- | --- |
+| A1, A2, A5 | Implementadas | Exponer A1 y A2 por `POST /solucion` (Capa 2). |
+| A3, A4, A6, A7, A8 | Piezas implementadas en las capas 1, 3, 4 y 5 | La ruta `POST /solucion` (Capa 2). Acordar los puntos abiertos del contrato §7.6. |
+| M1–M4 | Contrato preliminar de traza, sin conectar | Instrumentar SOR (Capa 4) y conectar la traza (Capa 2). |
+| M5, M6 | Selección de ω implementada en la Capa 4 | Conectarla a la API y, si se desea, la curva de iteraciones contra ω. |
+| V1, V2 | Formato y plantilla listos | Montaje, foto y nueve mediciones. |
+| V3, O2 | Capa 5 y vista implementadas | La ruta `POST /validacion` (Capa 2) y los datos de V2. |
+| V4 | Vista implementada | Tres escenarios y justificación del límite en `casos_estudio.json`. |
+| V5 | Pendiente | Depende de V1–V4. |
+| O1, O5, O6 | Sin cambios | Según la decisión de producto o de infraestructura. |
+| O3, O4, O7 | Implementadas | Repetir las pruebas UI del manual con la API completa. |
 
 ## Resumen de prioridades
 
