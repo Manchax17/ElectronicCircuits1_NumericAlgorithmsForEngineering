@@ -230,14 +230,40 @@ def _fila_comparacion(fila: FilaComparacion) -> dict:
     """Fila HTTP de ``/comparar`` a partir de la fila de la Capa 4.
 
     ``tiempo_s`` es la mediana de las repeticiones y ``historial`` el de la
-    última, igual que en la biblioteca del comparador.
+    última, igual que en la biblioteca del comparador. ``barridos``,
+    ``tiempo_mediano_s`` y ``tiempo_seleccion_omega_s`` se informan con el
+    mismo nombre que en la Capa 4; los dos primeros repiten
+    ``trabajo_equivalente`` y ``tiempo_s`` para que el frontend no tenga que
+    deducirlos y el tercero mantiene separado el costo de elegir ω del de
+    resolver.
     """
     return {
         **_metricas(fila.metodo, _resultado_de_fila(fila), fila.omega_efectivo),
         "omega_sugerido": fila.omega_sugerido,
         "omega_efectivo": fila.omega_efectivo,
         "estrategia_omega": fila.estrategia_omega,
+        "barridos": fila.barridos,
+        "tiempo_mediano_s": fila.tiempo_mediano_s,
+        "tiempo_seleccion_omega_s": fila.tiempo_seleccion_omega_s,
     }
+
+
+def _razon_del_dataset(filas: list[dict], mejor: str | None) -> str:
+    """Justificación del mejor método cuando la respuesta sale del Modo Demo.
+
+    El dataset no guarda la razón del comparador, así que se redacta con los
+    números que sí trae (barridos equivalentes y tiempo precalculado).
+    """
+    if mejor is None:
+        return (
+            "Ningún método convergió y cumplió el residual admisible; "
+            "no se seleccionó una ejecución válida."
+        )
+    ganadora = next(fila for fila in filas if fila["metodo"] == mejor)
+    return (
+        f"{ganadora['nombre']} fue el mejor con {ganadora['barridos']} barridos "
+        f"equivalentes y {ganadora['tiempo_mediano_s']:.6g} s de tiempo mediano."
+    )
 
 
 def _omega_de_la_conclusion(filas: list[dict], omega: float | None) -> float:
@@ -345,11 +371,13 @@ def comparar(
     """Ejecuta los 4 métodos sobre la misma malla y redacta la conclusión.
 
     Delega en ``comparar_metodos`` (Capa 4): ω propio para SOR y SSOR, barridos
-    equivalentes, residual máximo, mediana de tiempos e ``historial`` por
-    método. El mejor método es el del comparador: converge, cumple el residual
-    admisible ``1e-6 · max|b|`` y suma menos barridos; en empate, menor tiempo
-    mediano. ``max_iteraciones_barrido`` y ``refinamientos`` se reducen para el
-    camino interactivo (ver ``PRESUPUESTO_BARRIDO_INTERACTIVO``).
+    equivalentes, residual máximo, mediana de tiempos, tiempo de selección de ω
+    e ``historial`` por método. La razón del mejor método y el residual admisible
+    también salen del comparador. El mejor método es el del comparador: converge,
+    cumple el residual admisible ``1e-6 · max|b|`` y suma menos barridos; en
+    empate, menor tiempo mediano. ``max_iteraciones_barrido`` y ``refinamientos``
+    se reducen para el camino interactivo (ver
+    ``PRESUPUESTO_BARRIDO_INTERACTIVO``).
 
     Si la malla es la 50×50 precalculada con los mismos parámetros, responde
     desde el dataset del Modo Demo (``modo_demo = True``) sin ejecutar la
@@ -361,6 +389,11 @@ def comparar(
 
     precalculado = demo.buscar(netlist, tolerancia, _omega_buscado(omega), max_iteraciones)
     if precalculado is not None:
+        # El dataset no trae max|b| y sus residuales precalculados (~1e-11) están
+        # muy por debajo de cualquier umbral relativo, así que ordenar por
+        # barridos y tiempo elige el mismo ganador que el criterio del comparador.
+        sistema = construir_sistema(netlist)
+        residual_admisible = _umbral_residual(_matriz(sistema))
         resultados = {
             m: ResultadoSolucion(
                 potenciales=[],
@@ -381,18 +414,21 @@ def comparar(
                     "omega_sugerido": omega_sugerido,
                     "omega_efectivo": omega_efectivo,
                     "estrategia_omega": estrategia_omega,
+                    "barridos": trabajo_equivalente(metodo, resultados[metodo].iteraciones),
+                    "tiempo_mediano_s": resultados[metodo].tiempo_s,
+                    # El dataset se generó con una sola corrida por método y no
+                    # mide la heurística: no se inventa un costo de selección.
+                    "tiempo_seleccion_omega_s": None,
                 }
             )
-        n = precalculado["n"]
-        # El dataset no trae max|b| y sus residuales precalculados (~1e-11) están
-        # muy por debajo de cualquier umbral relativo, así que ordenar por
-        # barridos y tiempo elige el mismo ganador que el criterio del comparador.
-        convergentes = [f for f in filas if f["convergio"]]
+        n = sistema["n"]
+        elegibles = [f for f in filas if f["convergio"] and f["residual_max"] <= residual_admisible]
         mejor = (
-            min(convergentes, key=lambda f: (f["trabajo_equivalente"], f["tiempo_s"]))["metodo"]
-            if convergentes
+            min(elegibles, key=lambda f: (f["barridos"], f["tiempo_mediano_s"]))["metodo"]
+            if elegibles
             else None
         )
+        razon = _razon_del_dataset(filas, mejor)
     else:
         sistema = construir_sistema(netlist)
         comparacion = comparar_metodos(
@@ -407,15 +443,19 @@ def comparar(
         filas = [_fila_comparacion(fila) for fila in comparacion.filas]
         n = sistema["n"]
         mejor = comparacion.mejor
+        razon = comparacion.razon
+        residual_admisible = comparacion.residual_admisible
 
     return {
         "n": n,
         "omega": omega,
         "tolerancia": tolerancia,
         "max_iteraciones": max_iteraciones,
+        "residual_admisible": residual_admisible,
         "resultados": filas,
         "series": series_convergencia({f["metodo"]: f["historial"] for f in filas}),
         "mejor": mejor,
+        "razon": razon,
         "conclusion": generar_conclusion(resultados, _omega_de_la_conclusion(filas, omega)),
         "modo_demo": precalculado is not None,
     }

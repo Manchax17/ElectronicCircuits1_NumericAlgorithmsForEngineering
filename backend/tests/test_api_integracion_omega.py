@@ -203,6 +203,84 @@ def test_modo_demo_50x50_responde_rapido() -> None:
 
 
 # --------------------------------------------------------------------------- #
+# T4 — campos del comparador en /comparar (barridos, tiempos, razón y residual)
+# --------------------------------------------------------------------------- #
+
+CAMPOS_DEL_COMPARADOR = ("barridos", "tiempo_mediano_s", "tiempo_seleccion_omega_s")
+CAMPOS_PREVIOS_DE_FILA = (
+    "metodo",
+    "nombre",
+    "omega",
+    "convergio",
+    "iteraciones",
+    "historial",
+    "residual_max",
+    "tiempo_s",
+    "trabajo_equivalente",
+    "omega_sugerido",
+    "omega_efectivo",
+    "estrategia_omega",
+)
+CAMPOS_PREVIOS_DE_RAIZ = (
+    "n",
+    "omega",
+    "tolerancia",
+    "max_iteraciones",
+    "resultados",
+    "series",
+    "mejor",
+    "conclusion",
+    "modo_demo",
+)
+NOMBRES = {"jacobi": "Jacobi", "gauss_seidel": "Gauss-Seidel", "sor": "SOR", "ssor": "SSOR"}
+
+
+def test_comparar_expone_barridos_tiempos_razon_y_residual(netlist_3x3: str) -> None:
+    d = cliente.post("/comparar", json={"netlist": netlist_3x3}).json()
+    admisible = 1e-6 * max(abs(v) for v in construir_sistema(netlist_3x3)["b"])
+
+    assert d["residual_admisible"] == pytest.approx(admisible)
+    assert set(CAMPOS_DEL_COMPARADOR) <= set(d["resultados"][0])
+    assert d["mejor"] in NOMBRES
+    assert d["razon"].startswith(NOMBRES[d["mejor"]])
+    for fila in d["resultados"]:
+        assert fila["barridos"] == fila["trabajo_equivalente"]
+        assert fila["tiempo_mediano_s"] == pytest.approx(fila["tiempo_s"])
+        if fila["metodo"] in ("sor", "ssor"):
+            assert fila["tiempo_seleccion_omega_s"] is not None
+            assert fila["tiempo_seleccion_omega_s"] >= 0
+        else:
+            assert fila["tiempo_seleccion_omega_s"] is None
+    ganadora = next(f for f in d["resultados"] if f["metodo"] == d["mejor"])
+    assert ganadora["convergio"] is True
+    assert ganadora["residual_max"] <= admisible
+
+
+def test_modo_demo_expone_barridos_tiempos_razon_y_residual() -> None:
+    netlist = _netlist(50)
+    d = cliente.post("/comparar", json={"netlist": netlist}).json()
+    admisible = 1e-6 * max(abs(v) for v in construir_sistema(netlist)["b"])
+
+    assert d["modo_demo"] is True
+    assert d["residual_admisible"] == pytest.approx(admisible)
+    assert d["razon"].startswith(NOMBRES[d["mejor"]])
+    for fila in d["resultados"]:
+        assert set(CAMPOS_DEL_COMPARADOR) <= set(fila)
+        assert fila["barridos"] == fila["trabajo_equivalente"]
+        assert fila["tiempo_mediano_s"] == pytest.approx(fila["tiempo_s"])
+        # El dataset no mide la selección de ω: no se inventa un tiempo.
+        assert fila["tiempo_seleccion_omega_s"] is None
+
+
+def test_comparar_conserva_los_campos_previos(netlist_3x3: str) -> None:
+    d = cliente.post("/comparar", json={"netlist": netlist_3x3, "omega": 1.6}).json()
+
+    assert set(CAMPOS_PREVIOS_DE_RAIZ) <= set(d)
+    for fila in d["resultados"]:
+        assert set(CAMPOS_PREVIOS_DE_FILA) <= set(fila)
+
+
+# --------------------------------------------------------------------------- #
 # T3 — residual relativo en la Capa 5
 # --------------------------------------------------------------------------- #
 

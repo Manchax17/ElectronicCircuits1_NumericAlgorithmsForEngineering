@@ -147,7 +147,7 @@ En `datos/red_irregular.net` hay una red de ejemplo que no es una malla rectangu
 | Parámetro | Significado |
 | --- | --- |
 | Método iterativo | Jacobi, Gauss-Seidel, SOR o SSOR. |
-| Factor de relajación ω | Solo para SOR y SSOR; debe estar entre 0 y 2. Con 1,6 la 3×3 converge rápido. |
+| Factor de relajación ω | Solo para SOR y SSOR. **Automático** (por defecto): lo elige la heurística de la Capa 4 sobre la matriz del circuito, y se informa como ω sugerido, ω efectivo y estrategia. **Manual**: un valor entre 0 y 2 que se usa tal cual. En Jacobi y Gauss-Seidel el control no aparece. |
 | Tolerancia | Criterio de parada sobre el residual, por ejemplo `1e-8`. |
 | Máx. iteraciones | Corte de seguridad si el método no converge. |
 | Límite de tensión del semáforo (V) | Tensión que define el 100 % del semáforo. Por defecto, 4 V. |
@@ -176,8 +176,10 @@ Cada zona de la malla se colorea según el potencial de sus nodos, en porcentaje
 El **veredicto** resume la malla completa. Al pasar el cursor sobre un nodo se muestran su potencial, su
 porcentaje del límite y su ecuación nodal (G en mS, I en mA).
 
-Con la 3×3 por defecto (SOR, ω = 1,6, límite de 4 V), el nodo 4 llega a **4,289 V**. El veredicto es
-**Peligro**, con 0 nodos seguros, 8 en alerta y 1 en peligro.
+Con la 3×3 por defecto (SOR, ω automático ≈ 1,346, límite de 4 V), el nodo 4 llega a **4,289 V**. El veredicto es
+**Peligro**, con 0 nodos seguros, 8 en alerta y 1 en peligro. En la configuración deshabilitada se ven el ω sugerido
+por la heurística, el ω efectivo con el que se resolvió y la estrategia (hipótesis de Young, barrido, semilla SSOR,
+manual o Modo Demo).
 
 ### 5.2 Circuito virtual
 
@@ -190,8 +192,11 @@ Es una representación de la netlist: no mide nada ni modifica el circuito.
 
 ### 5.3 Análisis del método iterativo
 
-- **Tabla comparativa** de los cuatro métodos, con iteraciones, barridos (trabajo equivalente), `residual_max`
-  y tiempo. Se resalta el método más eficiente.
+- **Tabla comparativa** de los cuatro métodos, con iteraciones, barridos equivalentes (trabajo equivalente), `residual_max`,
+  tiempo mediano y el tiempo de selección de ω informado aparte del de resolución. SOR y SSOR muestran el ω que
+  eligieron (pueden ser distintos en la misma corrida).
+- **Mejor método**: el que decide el criterio del comparador — converge, cumple el residual admisible `1e-6 · max|b|`
+  y suma menos barridos; en empate, menor tiempo mediano. La razón numérica se muestra en la conclusión.
 - **Gráfica de convergencia** del residual en escala logarítmica. **Descargar PNG** guarda la gráfica con su título.
 - **Paso a paso**: muestra los potenciales iteración por iteración. Está disponible para mallas de hasta 100 nodos.
 
@@ -304,10 +309,12 @@ La vista **Casos** presenta los escenarios del proyecto. Para cada uno muestra:
 
 - el tamaño, la ubicación de la falla y la densidad;
 - el mapa de calor y el veredicto;
-- en una tabla comparativa: V máximo y su nodo, porcentaje del límite, conteo S/A/P, iteraciones y residual.
+- en una tabla comparativa: V máximo y su nodo, porcentaje del límite, conteo S/A/P, iteraciones, residual y el **ω
+efectivo** con el que se resolvió cada caso.
 
-Todos los casos se resuelven con los mismos parámetros, así que los resultados son reproducibles y comparables.
-La tarjeta **Criterio y parámetros** muestra el límite usado y su justificación.
+Todos los casos comparten método, estrategia de selección de ω, tolerancia y criterios, así que los resultados son
+reproducibles y comparables; aun así, cada caso calcula su ω sobre su propia matriz y los factores de relajación pueden
+diferir. La tarjeta **Criterio y parámetros** muestra el límite usado, su justificación y la estrategia de selección de ω.
 
 - **.net** descarga la netlist del caso.
 - **Abrir en Simulación** abre el caso en la vista completa, con comparación de métodos, paso a paso y solución.
@@ -358,7 +365,7 @@ PLAYWRIGHT_MODULE=/ruta/a/playwright-core node tests/circuito.browser.mjs
 
 ### 10.2 Lista de verificación manual
 
-Use la malla 3×3 por defecto (SOR, ω = 1,6, tolerancia 1e-8, límite 4 V), con el backend y el frontend
+Use la malla 3×3 por defecto (SOR con ω automático, tolerancia 1e-8, límite 4 V), con el backend y el frontend
 arrancados. Marque cada prueba antes de la demo.
 
 | ID | Pasos | Resultado esperado |
@@ -375,7 +382,7 @@ arrancados. Marque cada prueba antes de la demo.
 | UI-10 | Importar un archivo con una línea inválida. | Mensaje con el número de línea; el circuito anterior se conserva. |
 | UI-11 | Editar la netlist sin cargarla. | Aviso «La netlist cambió…»; **Iniciar Simulación** y **Guardar .net** desactivados. |
 | UI-12 | **Guardar .net** y volver a importar ese archivo. | El texto importado es idéntico al guardado. |
-| UI-13 | Escribir ω = 2,5 en SOR. | Error «ω debe estar en (0, 2).» y simulación bloqueada. |
+| UI-13 | Elegir **Manual** en la selección de ω y poner 2,5 en SOR. | Error «ω debe estar en (0, 2).» y simulación bloqueada. Con **Automático** el slider se oculta y ω lo elige el backend. |
 | UI-14 | Abrir **Validación** con la plantilla del repositorio sin lecturas. | Aviso de validación cruzada con Tinkercad. Archivo `datos/mediciones_tinkercad_3x3.csv (repositorio)`, 0 de 9 nodos con lectura. Estado **Pendiente**: 9 filas con V simulado y el resto *pendiente*. Ficha con instrumento y condiciones de la plantilla. La captura aparece como pendiente si no existe. |
 | UI-15 | **Plantilla CSV**, rellenarla y **Cargar lecturas**. | Estado **Parcial** o **Completa**, errores por nodo, resumen y conclusión. |
 | UI-16 | Cargar un CSV con un nodo repetido. | «Línea N: El nodo X ya aparece en la línea M.» y se conservan los datos anteriores. |

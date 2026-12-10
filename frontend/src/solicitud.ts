@@ -8,6 +8,7 @@ export interface Solicitud {
   parametros: ParametrosSolver
 }
 
+/** Cuerpo de `POST /simular`, `/comparar` y `/validacion`: `omega: null` pide la heurística de la Capa 4. */
 export function cuerpoSolver(s: Solicitud) {
   return {
     netlist: s.netlist,

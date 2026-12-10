@@ -25,6 +25,19 @@ interface Props {
   onNueva: () => void
 }
 
+/** Texto legible de `estrategia_omega` (la clave la decide la Capa 4, no el navegador). */
+const ESTRATEGIA_OMEGA: Record<string, string> = {
+  young: 'hipótesis de Young',
+  barrido: 'barrido',
+  semilla_ssor: 'semilla SSOR',
+  manual: 'manual',
+  demo: 'Modo Demo (dataset)',
+}
+
+function textoEstrategia(estrategia: string | null): string {
+  return estrategia === null ? '—' : (ESTRATEGIA_OMEGA[estrategia] ?? estrategia)
+}
+
 /** Vista "Simulación en curso": consume POST /simular (mapa, netlist, ecuaciones, CSV) y POST /comparar. */
 export default function Simulacion({ solicitud, onNueva }: Props) {
   const [resultado, setResultado] = useState<ResultadoSimulacion | null>(null)
@@ -86,7 +99,23 @@ export default function Simulacion({ solicitud, onNueva }: Props) {
               <dt>Método</dt>
               <dd>{NOMBRE_METODO[parametros.metodo]}</dd>
               <dt>ω</dt>
-              <dd>{USA_OMEGA[parametros.metodo] ? parametros.omega.toFixed(2) : 'no aplica'}</dd>
+              <dd>
+                {USA_OMEGA[parametros.metodo]
+                  ? parametros.omega === null
+                    ? 'automático'
+                    : `manual (${parametros.omega.toFixed(2)})`
+                  : 'no aplica'}
+              </dd>
+              {USA_OMEGA[parametros.metodo] && (
+                <>
+                  <dt>ω sugerido</dt>
+                  <dd>{resultado?.omega_sugerido?.toFixed(4) ?? '—'}</dd>
+                  <dt>ω efectivo</dt>
+                  <dd>{resultado?.omega_efectivo?.toFixed(4) ?? '—'}</dd>
+                  <dt>Estrategia de ω</dt>
+                  <dd>{textoEstrategia(resultado?.estrategia_omega ?? null)}</dd>
+                </>
+              )}
               <dt>Tolerancia</dt>
               <dd>{Number(parametros.tolerancia).toExponential(0)}</dd>
               <dt>Máx. iteraciones</dt>

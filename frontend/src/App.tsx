@@ -26,7 +26,7 @@ const ESTADO_INICIAL: EstadoInicio = {
   estructura: null,
   plantilla: '3x3',
   nodoFalla: '',
-  parametros: { metodo: 'sor', omega: 1.6, tolerancia: '1e-8', max_iteraciones: '10000', limite_v: '4' },
+  parametros: { metodo: 'sor', omega: null, tolerancia: '1e-8', max_iteraciones: '10000', limite_v: '4' },
 }
 
 export default function App() {
@@ -58,7 +58,7 @@ export default function App() {
           estructura: malla.estructura,
           parametros: {
             metodo: p.metodo,
-            omega: p.omega,
+            omega: null,
             tolerancia: String(p.tolerancia),
             max_iteraciones: String(p.max_iteraciones),
             limite_v: String(p.limite_v),

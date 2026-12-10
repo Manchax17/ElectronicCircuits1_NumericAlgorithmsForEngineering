@@ -61,7 +61,8 @@ async function pedir<T>(ruta: string, cuerpo?: unknown): Promise<T> {
 
 export interface CuerpoSolver {
   netlist: string
-  omega: number
+  /** ``null`` pide la selección automática de ω (SOR y SSOR); un número es selección manual. */
+  omega: number | null
   tolerancia: number
   max_iteraciones: number
 }
