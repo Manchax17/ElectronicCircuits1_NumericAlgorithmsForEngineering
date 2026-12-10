@@ -38,7 +38,9 @@ def errores_parametros(
 ) -> list[dict]:
     """Lista de errores de los parámetros del solver (vacía si todo es válido).
 
-    Solo se revisan los parámetros que no son ``None``.
+    Solo se revisan los parámetros que no son ``None``. En particular
+    ``omega = None`` es el modo automático de ``/simular`` y ``/comparar``: no
+    hay factor que validar porque lo elige la Capa 4.
     """
     errores: list[dict] = []
     if metodo is not None and metodo not in METODOS:

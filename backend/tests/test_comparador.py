@@ -149,6 +149,19 @@ def test_omega_manual_sor_conserva_sugerencia_y_valor_efectivo() -> None:
     assert sor_fila.omega_sugerido != 1.7
 
 
+def test_historial_es_el_de_la_ultima_repeticion() -> None:
+    comparacion = comparar_metodos(
+        cargar_malla_fisica_3x3(),
+        tolerancia=TOLERANCIA,
+        repeticiones=REPETICIONES,
+    )
+
+    for fila in comparacion.filas:
+        # Un historial por iteración, no la concatenación de las repeticiones.
+        assert len(fila.historial) == fila.iteraciones
+        assert fila.error_final == fila.historial[-1]
+
+
 def test_limite_de_iteraciones_conserva_filas_no_convergentes() -> None:
     comparacion = comparar_metodos(
         cargar_malla_fisica_3x3(),

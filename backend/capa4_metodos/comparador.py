@@ -31,6 +31,7 @@ class FilaComparacion:
     omega_efectivo: float | None
     estrategia_omega: str | None
     tiempo_seleccion_omega_s: float | None
+    historial: list[float]
 
 
 @dataclass
@@ -68,6 +69,8 @@ def comparar_metodos(
     omega_sor: float | None = None,
     omega_ssor: float | None = None,
     residual_admisible: float | None = None,
+    max_iteraciones_barrido: int = 5000,
+    refinamientos: int = 3,
 ) -> ComparacionMetodos:
     """Ejecuta y compara Jacobi, Gauss-Seidel, SOR y SSOR.
 
@@ -76,14 +79,27 @@ def comparar_metodos(
     el costo de esa selección se informa aparte y no se suma a los tiempos de
     resolución. SSOR se compara por barridos equivalentes, no por iteraciones.
 
+    El ``historial`` de cada fila es el de la **última** repetición: acumular
+    los de todas las repeticiones multiplicaría la memoria sin agregar
+    información, porque el método es determinista.
+
+    ``max_iteraciones_barrido`` y ``refinamientos`` se pasan tal cual a la
+    selección de omega (ver ``seleccionar_omega_sor``). Sus valores por
+    defecto son los de la biblioteca; un llamador interactivo puede reducirlos
+    para pagar menos latencia a cambio de un barrido menos refinado.
+
     Raises:
         ValueError: si ``repeticiones`` es menor que uno.
     """
     if repeticiones < 1:
         raise ValueError("repeticiones debe ser al menos 1")
 
-    seleccion_sor = seleccionar_omega_sor(matriz, omega_manual=omega_sor)
-    seleccion_ssor = seleccionar_omega_ssor(matriz, omega_manual=omega_ssor)
+    seleccion_sor = seleccionar_omega_sor(
+        matriz, omega_manual=omega_sor, max_iteraciones_barrido=max_iteraciones_barrido, refinamientos=refinamientos
+    )
+    seleccion_ssor = seleccionar_omega_ssor(
+        matriz, omega_manual=omega_ssor, max_iteraciones_barrido=max_iteraciones_barrido, refinamientos=refinamientos
+    )
 
     if residual_admisible is None:
         magnitud_b = max((abs(valor) for valor in matriz.b), default=0.0)
@@ -129,6 +145,7 @@ def comparar_metodos(
                 tiempo_seleccion_omega_s=(
                     seleccion.tiempo_seleccion_s if seleccion is not None else None
                 ),
+                historial=ultimo.historial,
             )
         )
 

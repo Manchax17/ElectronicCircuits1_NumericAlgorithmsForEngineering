@@ -23,7 +23,7 @@ Rol responsable: especialista de datos y servicios (Capa 5) con revisión del re
   ```
 
   Un límite `null` produce `cumple: null` en la respuesta y **no bloquea** la aceptación (`aceptada` es `true` salvo que algún criterio tenga `cumple: false`). El cliente envía el valor cuando lo tenga confirmado para su montaje. Esta ficha no cambia ese comportamiento ni ningún valor por defecto del código.
-- No redefine el semáforo (`limite_v` configurable, 4 V por defecto), ni el umbral de residual (`UMBRAL_RESIDUAL = 1e-6`), ni los métodos numéricos.
+- No redefine el semáforo (`limite_v` configurable, 4 V por defecto), ni el umbral de residual (`UMBRAL_RESIDUAL = 1e-6`, que ahora es el **factor** de un criterio relativo: `1e-6 · max|b|`), ni los métodos numéricos.
 - No cubre la generación de las alternativas B (interconexión) y C (topología), que el §7.6.4 deja como ampliación.
 - No certifica seguridad eléctrica, no evalúa tensión de paso ni de contacto y no reemplaza una evaluación normativa (§10).
 
@@ -36,7 +36,7 @@ El §7.6 enumera **siete** puntos abiertos: corriente máxima, potencia máxima,
 | # | `criterio` (nombre literal en el código) | Qué mide | Unidad | Quién lo calcula | Límite configurable |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `convergencia` | Si el método iterativo convergió para la malla completa de la candidata (`simulacion.convergio`) | — (booleano) | Capa 4; la Capa 5 lo copia al criterio | **No.** `limite` es `null` y `cumple` es el propio booleano: sin convergencia no hay aceptación |
-| 2 | `residual` | ‖b − G·V‖∞ de la simulación de la candidata (`residual_max`), es decir la mayor corriente de desbalance nodal | A | Capa 4 (`residual_max` en `capa4_metodos/utilidades.py`); la Capa 5 lo compara con `UMBRAL_RESIDUAL` | **No.** Queda fijo en `1e-6` A (§7.6, decisión 2; §7 más abajo) |
+| 2 | `residual` | ‖b − G·V‖∞ de la simulación de la candidata (`residual_max`), es decir la mayor corriente de desbalance nodal | A | Capa 4 (`residual_max` en `capa4_metodos/utilidades.py`); la Capa 2 calcula `1e-6 · max|b|` y la Capa 5 lo compara con ese umbral | **No.** El factor queda fijo en `1e-6` (§7.6, decisión 2; §7 más abajo); el umbral efectivo depende de `max|b|` |
 | 3 | `sin_alerta_ni_peligro` | Cantidad de nodos en estado `alerta` o `peligro` según el semáforo, con el `limite_v` de la petición | cantidad de nodos | Capa 5 (`semaforo.py`: `clasificar_nodos`, `veredicto`) | **No.** El límite es literalmente `0` nodos; lo que sí es configurable es `limite_v` |
 | 4 | `corriente_rama` | Mayor &#124;I&#124; entre las ramas nuevas: &#124;V_a − V_b&#124; / R, con `b = null` → GND (0 V) | A | Capa 5 (`corriente_rama`) desde `cambios` (Capa 3) y los potenciales simulados (Capa 4) | **Sí:** `limites.corriente_max_A` |
 | 5 | `potencia_rama` | Mayor I²·R entre las ramas nuevas | W | Capa 5 (`corriente_rama`), misma fuente que el criterio 4 | **Sí:** `limites.potencia_max_W` |
@@ -80,7 +80,7 @@ Las tres categorías son excluyentes para el valor propuesto, con los matices qu
 | Criterio | Límite propuesto | Categoría | Justificación |
 | --- | --- | --- | --- |
 | `convergencia` | obligatoria (sin límite numérico) | **Calculado** | Es una condición del método numérico: si el vector de potenciales no satisface el sistema dentro de `tolerancia` y `max_iteraciones`, no hay solución que evaluar. No admite valor de compromiso y no se relaja (§7). |
-| `residual` | `1e-6` A | **Calculado** (numérico, no físico) | Umbral de consistencia de la solución, no una magnitud del montaje. Está muy por encima del residual observado (§7) y muy por debajo de cualquier corriente física del modelo. Fijado en `UMBRAL_RESIDUAL`, no configurable. |
+| `residual` | `1e-6 · max\|b\|` A (en la malla unificada, `2,27e-8` A) | **Calculado** (numérico, no físico) | Umbral de consistencia relativo a la escala del sistema, no una magnitud del montaje. Está muy por encima del residual observado (§7) y muy por debajo de cualquier corriente física del modelo. Factor fijado en `UMBRAL_RESIDUAL`, no configurable. |
 | `sin_alerta_ni_peligro` | `limite_v = 4 V`; 0 nodos en alerta o peligro | **Didáctico** | El límite de 4 V es una elección del proyecto, configurable, **sin validez normativa** (contrato §7.2, `diagnostico_electrico.md` §3). La exigencia de 0 nodos hereda esa categoría: es una meta de diseño del ejercicio, no un criterio de seguridad eléctrica. |
 | `corriente_rama` | `0.0179` A (17.90 mA) | **Calculado**, derivado de la potencia (§5) | Sale de `I_max = √(P_max/R)`. Depende de dos insumos: la potencia nominal de la resistencia (1/4 W) y el derrateo del 50 %. El primero es una propiedad del componente comprado y **requiere confirmación experimental** del montaje real; el segundo es una convención de diseño. Como límite independiente es redundante con la potencia. |
 | `potencia_rama` | `0.125` W | **Calculado** (insumos por confirmar) | `P_max = 0,5 · 0,25 W`. La aritmética es exacta; los dos factores de entrada son el supuesto declarado en §5.1. Es el criterio físico **vinculante** de la rama. |
@@ -187,13 +187,16 @@ Ninguno de esos parámetros está en el modelo: la malla es una grilla resistiva
 
 ## 7. Residual y convergencia
 
-**Residual.** El criterio compara `residual_max` con `UMBRAL_RESIDUAL = 1e-6` A (`cumple` exige además que el valor sea finito). Mide ‖b − G·V‖∞, o sea la mayor corriente de desbalance nodal del sistema: en ampere, no es una magnitud del montaje.
+**Residual.** El criterio compara `residual_max` con `1e-6 · max|b|` (`cumple` exige además que el valor sea finito). Mide ‖b − G·V‖∞, o sea la mayor corriente de desbalance nodal del sistema: en ampere, no es una magnitud del montaje. El umbral efectivo lo calcula la Capa 2 con la matriz del sistema y la Capa 5 lo recibe como `umbral_residual`; `UMBRAL_RESIDUAL = 1e-6` es el factor, no un valor absoluto.
 
-Justificación del umbral:
+**Por qué es relativo.** El residual tiene la escala del término independiente `b`: multiplicar `b` por una constante multiplica el residual por la misma constante. Un umbral absoluto, por lo tanto, es más laxo en los sistemas «grandes» y más estricto en los «chicos» sin que cambie la calidad de la solución. El comparador de la Capa 4 ya usaba `1e-6 · max|b|` para decidir el mejor método; la Capa 5 usa ahora el mismo criterio, de modo que «candidata aceptada» y «mejor método» miden la validez numérica con la misma vara (§7.6, decisión 2).
 
-- Está **muy por debajo de cualquier magnitud física relevante** del modelo. La corriente de la fuente en la malla 3×3 es del orden de 22,7 mA y la de la rama de drenaje, 6,511 mA: el umbral es casi cuatro órdenes de magnitud menor que la corriente de la rama nueva.
-- El caso real de referencia lo supera con holgura: la solución de A-470 alcanza `2.79e-11` A, unas **3,6e4 veces** por debajo del umbral. La solución directa densa independiente, utilizada como control, alcanza `6.9e-18` A.
-- **No se relaja.** Es una condición de validez numérica: si el residual es mayor que `1e-6` A, los potenciales no satisfacen el sistema al nivel necesario para que los otros cuatro criterios signifiquen algo. Un umbral mayor dejaría pasar vectores que no son solución. Se mantiene fijo en el código (argumento `umbral_residual` de `evaluar_candidata`) y no se expone en `limites`.
+Justificación del factor:
+
+- Deja el umbral **muy por debajo de cualquier magnitud física relevante** del modelo. En la malla unificada `max|b| = 5/220 ≈ 0,0227`, así que el umbral efectivo es `2,27e-8` A, más de cinco órdenes de magnitud menor que la corriente de la rama nueva (6,511 mA) y que la de la fuente (22,7 mA).
+- El caso real de referencia lo supera con holgura: la solución de A-470 alcanza `2.79e-11` A, unas **8e2 veces** por debajo del umbral relativo (`1e-6` absoluto quedaba 3,6e4 veces por encima, con el mismo residual). La solución directa densa independiente, utilizada como control, alcanza `6.9e-18` A.
+- **Es más estricto que el umbral absoluto anterior**, no más laxo, en todas las mallas del proyecto (`max|b| = 0,0227 < 1`). Verificado: `/solucion` sobre 3×3, 10×10 y 20×20 devuelve la misma `recomendada` y el mismo `resultado` antes y después del cambio.
+- **No se relaja.** Es una condición de validez numérica: si el residual supera el umbral, los potenciales no satisfacen el sistema al nivel necesario para que los otros cuatro criterios signifiquen algo. Se mantiene fijo en el código (argumento `umbral_residual` de `evaluar_candidata`) y no se expone en `limites`.
 
 **Convergencia.** Es booleana y **no configurable**: no tiene valor de límite (`limite: null`) y `cumple` es el propio `convergio`. Si una candidata no converge:
 
@@ -212,7 +215,7 @@ A-470 (`R22 5 0 470`) es la solución de drenaje recomendada en `propuestas_de_s
 | Corriente de la rama | 6.511 mA | 17.90 mA | 11.39 mA (factor 2,75) | 36.4 % | `true` |
 | Potencia de la rama | 19.926 mW | 125 mW | 105.07 mW (factor 6,27) | 15.9 % | `true` |
 | ΔV entre vecinos | 0.49989 V | `null` | no aplica | — | `null` |
-| Residual | 2.79e-11 A | 1e-6 A | factor 3,6e4 | — | `true` |
+| Residual | 2.79e-11 A | 2,27e-8 A (`1e-6 · max\|b\|`) | factor 8,1e2 | — | `true` |
 | Convergencia | sí, 40 iteraciones | obligatoria | — | — | `true` |
 | Nodos en alerta o peligro | 0 (9 seguros) | 0 | — | — | `true` |
 | Potencial máximo | 3.0603 V | 3.2 V (80 % de 4 V) | 0.1397 V | 95.6 % de 3.2 V | (vía criterio 3) |

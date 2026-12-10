@@ -103,15 +103,24 @@ Valida una netlist escrita por el usuario y devuelve su `estructura`:
 ### 2.6 `POST /simular`
 
 ```json
-{"netlist": "...", "metodo": "sor", "omega": 1.6, "tolerancia": 1e-8, "max_iteraciones": 10000, "limite_v": 4.0}
+{"netlist": "...", "metodo": "sor", "omega": null, "tolerancia": 1e-8, "max_iteraciones": 10000, "limite_v": 4.0}
 ```
+
+`omega` elige cómo se selecciona el factor de relajación de SOR y SSOR:
+
+- `null` (por defecto): lo sugiere la heurística de la Capa 4 sobre la matriz de la malla. La heurística usa un presupuesto de barrido reducido para el camino interactivo (1 500 iteraciones y un refinamiento, en lugar de 5 000 y tres) porque el costo dominante en 50×50 es la estimación del radio espectral, no el barrido.
+- Un número en (0, 2): se usa tal cual, sin ejecutar la heurística, igual que antes de la selección automática.
+- Jacobi y Gauss-Seidel no usan ω: el valor se ignora.
 
 Respuesta:
 
 | Campo | Tipo | Contenido |
 | --- | --- | --- |
 | `metodo`, `nombre` | `str` | Clave y nombre del método |
-| `omega` | `float \| null` | `null` para Jacobi y Gauss-Seidel |
+| `omega` | `float \| null` | ω efectivo; `null` para Jacobi y Gauss-Seidel |
+| `omega_sugerido` | `float \| null` | ω que propone la Capa 4; `null` si no se ejecutó la heurística (ω manual) o el método no usa ω |
+| `omega_efectivo` | `float \| null` | ω con el que se resolvió; en el Modo Demo, el del dataset |
+| `estrategia_omega` | `str \| null` | `young`, `barrido` o `semilla_ssor` (heurística), `manual` (ω de la petición), `demo` (dataset precalculado), `null` si el método no usa ω |
 | `convergio` | `bool` | Si alcanzó la tolerancia |
 | `iteraciones` | `int` | Iteraciones realizadas |
 | `trabajo_equivalente` | `int` | Barridos (SSOR = 2 × iteraciones) |
@@ -126,22 +135,26 @@ Respuesta:
 | `trayectoria` | `list \| null` | `{iteracion, potenciales}` para el paso a paso (solo mallas de hasta 100 nodos) |
 | `modo_demo` | `bool` | `true` si se sirvió del dataset precalculado |
 
+**Modo Demo:** la malla 50×50 precalculada se sirve del dataset cuando coinciden la netlist, la tolerancia, el máximo de iteraciones y el ω consultado (en modo automático se consulta con 1,6, el ω del dataset). El método puede variar (se elige su fila del dataset), `limite_v` se aplica al clasificar y la heurística no se ejecuta: `omega_sugerido` es `null`, `omega_efectivo` el del dataset y `estrategia_omega` vale `demo`.
+
 ### 2.7 `POST /comparar`
 
 ```json
-{"netlist": "...", "omega": 1.6, "tolerancia": 1e-8, "max_iteraciones": 10000}
+{"netlist": "...", "omega": null, "tolerancia": 1e-8, "max_iteraciones": 10000}
 ```
 
-Ejecuta los cuatro métodos. Respuesta:
+Ejecuta los cuatro métodos delegando en el comparador de la Capa 4 (`comparar_metodos`). No hay un comparador paralelo: `omega: null` (por defecto) hace que SOR y SSOR seleccionen su propio ω con la misma heurística que `/simular`, y un número se usa tal cual en ambos. Respuesta:
 
-- `n`, `omega`, `tolerancia` y `max_iteraciones`: parámetros efectivos de la comparación.
-- `resultados`: una fila por método con `metodo`, `nombre`, `omega`, `convergio`, `iteraciones`, `trabajo_equivalente`, `residual_max`, `tiempo_s`, `historial`.
-- `series`: `{metodo: {"x": [...], "y": [...]}}`. Los valores ≤ 0 o no finitos se sustituyen por un piso positivo (`1e-16`) para que la escala logarítmica no tenga huecos; si hay más de 600 puntos, se submuestrea.
-- `mejor`: método con menor trabajo equivalente y, en empate, menor tiempo; `null` si ninguno converge.
-- `conclusion`: texto en español de la Capa 4.
+- `n`, `omega`, `tolerancia` y `max_iteraciones`: parámetros efectivos de la comparación. `omega` es el de la petición (`null` en modo automático).
+- `resultados`: una fila por método con `metodo`, `nombre`, `omega`, `omega_sugerido`, `omega_efectivo`, `estrategia_omega`, `convergio`, `iteraciones`, `trabajo_equivalente`, `residual_max`, `tiempo_s` (mediana de las repeticiones) e `historial`. SOR y SSOR pueden informar **ω distintos** en la misma corrida: el valor de cada uno está en su fila.
+- `series`: `{metodo: {"x": [...], "y": [...]}}`. Los valores ≤ 0 o no finitos se sustituyen por un piso positivo (`1e-16`) para que la escala logarítmica no tenga huecos; si hay más de 600 puntos, se submuestrea. Sale del `historial` de cada fila.
+- `mejor`: método convergente con residual máximo `≤ 1e-6 · max|b|` y menor número de barridos; en empate, menor tiempo mediano. `null` si ninguno cumple. Es el criterio del comparador, no el de una sola corrida.
+- `conclusion`: texto en español de la Capa 4. Rotula SOR y SSOR con un solo ω (el de la petición o, en modo automático, el de SOR); el ω propio de cada método está en su fila.
 - `modo_demo`: `true` si se sirvió del dataset precalculado.
 
-**Modo Demo:** si la netlist es la malla 50×50 con falla en el centro (misma huella que `datos/demo_50x50.json`) y coinciden ω, tolerancia y máximo de iteraciones con los del dataset, la respuesta sale de los resultados precalculados (`modo_demo: true`, respuesta muy rápida). El método puede variar (se elige su fila del dataset) y `limite_v` se aplica al clasificar. Si cambia la netlist o alguno de esos tres parámetros, se ejecuta el cálculo real.
+**Presupuesto de ω.** El barrido de la heurística se ejecuta con el presupuesto interactivo reducido (1 500 iteraciones y un refinamiento) para no sumar segundos a la respuesta; la biblioteca conserva 5 000 y tres refinamientos. En las mallas 3×3, 10×10 y 20×20 medidas, el ω elegido con ese presupuesto coincide con el del barrido completo.
+
+**Modo Demo:** si la netlist es la malla 50×50 con falla en el centro (misma huella que `datos/demo_50x50.json`) y coinciden tolerancia y máximo de iteraciones, la respuesta sale de los resultados precalculados (`modo_demo: true`, respuesta de milisegundos). El atajo se evalúa **antes** del comparador y también en modo automático: el dataset se calculó con ω = 1,6 y así se informa (`omega_efectivo: 1.6`, `estrategia_omega: "demo"`), porque recalcular la heurística en 2 500 nodos cuesta más de diez segundos. Fuera del dataset (otra netlist, otra tolerancia, otro máximo u ω distinto de 1,6) se ejecuta el cálculo completo: en 50×50 medido, ~19 s dominados por la selección de ω, no por las iteraciones.
 
 ### 2.8 `POST /exportar`
 
@@ -384,7 +397,7 @@ Un equivalente inválido (`R_th ≤ 0` o no convergente) **no** es un 422. Se in
       "comparacion": {"reduccion_max_porcentual": 28.65, "delta_max_potencial_V": -1.229},
       "criterios": [
         {"criterio": "convergencia", "cumple": true, "valor": true, "limite": null},
-        {"criterio": "residual", "cumple": true, "valor": 3.1e-9, "limite": 1e-6},
+        {"criterio": "residual", "cumple": true, "valor": 3.1e-9, "limite": 2.27e-8},
         {"criterio": "sin_alerta_ni_peligro", "cumple": true, "valor": 0, "limite": 0},
         {"criterio": "corriente_rama", "cumple": null, "valor": 0.00651, "limite": null},
         {"criterio": "potencia_rama", "cumple": null, "valor": 0.01993, "limite": null},
@@ -439,7 +452,7 @@ Las cifras del ejemplo provienen de la guía del Sprint 3 (p. 6) y de las prueba
 ### 7.5 Reglas de generación y selección (propuesta)
 
 - **Drenaje (A).** Se agrega una rama entre `a` y GND, o entre `a` y `b` si se dio `b`. Si no llegan `valores_ohm`, se toma `V_obj = 0.8 · limite_v` y se despeja `R_d = R_th · V_obj / (|V_th| − V_obj)`. Se prueban tres valores E12: el inmediatamente superior a `R_d`, el mayor que no supera `R_d` y el siguiente inferior. En la malla 3×3, `R_d ≈ 555 Ω`, lo que da 560, 470 y 390 Ω. Si el terminal ya está por debajo de `V_obj`, no se proponen valores.
-- **Aceptación.** Una candidata se acepta si converge, si `residual_max ≤ 1e-6` (umbral por acordar), si tiene 0 nodos en `alerta` o `peligro`, y si cumple cada límite físico que no sea `null`. Un criterio con `limite: null` lleva `cumple: null` y no bloquea la aceptación.
+- **Aceptación.** Una candidata se acepta si converge, si `residual_max ≤ 1e-6 · max|b|` (umbral **relativo** al término independiente del sistema), si tiene 0 nodos en `alerta` o `peligro`, y si cumple cada límite físico que no sea `null`. Un criterio con `limite: null` lleva `cumple: null` y no bloquea la aceptación. El umbral efectivo lo calcula la Capa 2 con la matriz a la vista y lo pasa a la Capa 5; el comparador de la Capa 4 usa el mismo criterio, de modo que «mejor método» y «candidata aceptada» midan la validez numérica de la misma forma.
 - **Selección.** Entre las candidatas aceptadas, se elige la de menos `cambios`. Si empatan, la de **mayor** resistencia nominal, porque es la que menos corriente y potencia exige a la rama nueva. Si persiste el empate, la de menor `max_potencial_V`.
 - **Sin solución.** Si ninguna candidata cumple, `recomendada` es `null`, `resultado` es `"sin_solucion"` y `razon_seleccion` explica qué criterio falló en la mejor de ellas. El umbral no se relaja.
 - **No convergencia.** Si una candidata no converge, `aceptada` es `false` con `motivo_rechazo: "no convergió"`. Nunca se presenta como válida.
@@ -447,7 +460,7 @@ Las cifras del ejemplo provienen de la guía del Sprint 3 (p. 6) y de las prueba
 ### 7.6 Decisiones acordadas
 
 1. **Ruta propia `POST /solucion`.** Acordado. No se extiende `/simular`: la respuesta tiene otra forma y otro costo (una simulación por candidata).
-2. **Umbral de residual `1e-6`.** Acordado y en uso (`UMBRAL_RESIDUAL`). Los límites de corriente, potencia y ΔV siguen **pendientes de la ficha de aceptación**: mientras lleguen en `null`, los tres criterios responden `cumple: null` y no bloquean. El umbral no se relaja. La ficha técnica con los valores propuestos, sus ecuaciones y sus supuestos está en [`criterios_aceptacion.md`](criterios_aceptacion.md); **esos valores no se activan por defecto**: los sigue enviando el cliente.
+2. **Umbral de residual relativo `1e-6 · max|b|`.** Acordado y en uso (`UMBRAL_RESIDUAL` es el factor). El residual se mide en ampere y su escala depende del término independiente, así que el umbral absoluto anterior (`1e-6` A) no era comparable entre mallas: en la malla unificada `max|b| = 5/220 ≈ 0,0227`, el umbral efectivo es `2,27e-8` A, más estricto que el anterior, y las candidatas medidas siguen cumpliéndolo con margen (`~2e-12` A). Usa el mismo criterio que el comparador de la Capa 4, que ya lo calculaba así. Los límites de corriente, potencia y ΔV siguen **pendientes de la ficha de aceptación**: mientras lleguen en `null`, los tres criterios responden `cumple: null` y no bloquean. El umbral no se relaja. La ficha técnica con los valores propuestos, sus ecuaciones y sus supuestos está en [`criterios_aceptacion.md`](criterios_aceptacion.md); **esos valores no se activan por defecto**: los sigue enviando el cliente.
 3. **La candidata se verifica re-parseando su netlist.** Acordado e implementado, para que se pueda descargar y reproducir. `verificar_rama` queda como comprobación cruzada en las pruebas, nunca en producción.
 4. **Alternativas B y C quedan como ampliación.** Acordado. Este sprint solo genera drenaje (A). Si la petición pide `interconexion` o `topologia`, se avisa en `advertencias` para que un `sin_solucion` no se lea como "no hay solución" cuando esa alternativa no se generó.
 5. **No se incluye `estructura` completa en cada candidata.** Acordado e implementado: solo `cambios` + `netlist`, porque pesa en 50×50. La vista ya tiene la estructura de `original`.
