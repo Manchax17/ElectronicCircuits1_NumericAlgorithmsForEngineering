@@ -1,6 +1,7 @@
 """Capa 4: métodos iterativos y tipos compartidos."""
 
 from .analizador import generar_conclusion, trabajo_equivalente
+from .comparador import ComparacionMetodos, FilaComparacion, comparar_metodos
 from .equivalentes import EquivalenteRed, equivalente_norton, equivalente_thevenin
 from .gauss_seidel import gauss_seidel
 from .jacobi import jacobi
@@ -20,6 +21,9 @@ from .tipos import MatrizDispersa, ResultadoSolucion
 __all__ = [
     "MatrizDispersa",
     "ResultadoSolucion",
+    "FilaComparacion",
+    "ComparacionMetodos",
+    "comparar_metodos",
     "EquivalenteRed",
     "equivalente_thevenin",
     "equivalente_norton",
