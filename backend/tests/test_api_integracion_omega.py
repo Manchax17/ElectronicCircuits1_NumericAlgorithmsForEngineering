@@ -361,3 +361,76 @@ def test_solucion_usa_el_umbral_residual_relativo(netlist_3x3: str) -> None:
     for candidata in d["candidatas"]:
         criterio = next(c for c in candidata["criterios"] if c["criterio"] == "residual")
         assert criterio["limite"] == pytest.approx(umbral_relativo)
+
+
+# --------------------------------------------------------------------------- #
+# T2/T3 — conclusion con ω por método y cuatro criterios de lectura en /comparar
+# --------------------------------------------------------------------------- #
+
+CRITERIOS_DE_LECTURA = ("iteraciones", "barridos", "tiempo_resolucion", "tiempo_total")
+ATRIBUTO_DEL_CRITERIO = {
+    "iteraciones": "iteraciones",
+    "barridos": "barridos",
+    "tiempo_resolucion": "tiempo_mediano_s",
+    "tiempo_total": "tiempo_total_s",
+}
+
+
+def test_conclusion_menciona_el_omega_de_sor_y_el_de_ssor(netlist_3x3: str) -> None:
+    d = cliente.post("/comparar", json={"netlist": netlist_3x3}).json()
+    filas = {f["metodo"]: f for f in d["resultados"]}
+
+    assert filas["sor"]["omega_efectivo"] != pytest.approx(filas["ssor"]["omega_efectivo"])
+    assert f"SOR con ω={filas['sor']['omega_efectivo']:g}" in d["conclusion"]
+    assert f"SSOR con ω={filas['ssor']['omega_efectivo']:g}" in d["conclusion"]
+    # El ω de la heurística se presenta como sugerencia, nunca como óptimo global.
+    assert "no un óptimo global" in d["conclusion"]
+
+
+def test_comparar_expone_los_cuatro_criterios_y_el_tiempo_total(netlist_3x3: str) -> None:
+    d = cliente.post("/comparar", json={"netlist": netlist_3x3, "omega": 1.6}).json()
+    admisible = d["residual_admisible"]
+    filas = {f["metodo"]: f for f in d["resultados"]}
+    elegibles = [
+        f for f in d["resultados"] if f["convergio"] and f["residual_max"] <= admisible
+    ]
+
+    assert d["criterio_principal"]
+    assert "convergencia" in d["criterio_principal"].lower()
+    assert list(d["criterios"]) == list(CRITERIOS_DE_LECTURA)
+    for clave, criterio in d["criterios"].items():
+        assert criterio["etiqueta"], clave
+        assert criterio["metodo"] in METODOS, clave
+        atributo = ATRIBUTO_DEL_CRITERIO[clave]
+        assert criterio["valor"] == pytest.approx(filas[criterio["metodo"]][atributo])
+        assert criterio["valor"] == min(f[atributo] for f in elegibles), clave
+    assert d["criterios"]["iteraciones"]["metodo"] == "sor"
+    assert d["criterios"]["iteraciones"]["valor"] == 40
+    assert d["criterios"]["barridos"]["metodo"] == "sor"
+    assert d["criterios"]["barridos"]["valor"] == 40
+    for fila in d["resultados"]:
+        assert fila["tiempo_total_s"] == pytest.approx(
+            fila["tiempo_mediano_s"] + (fila["tiempo_seleccion_omega_s"] or 0.0)
+        )
+
+
+def test_los_criterios_no_cambian_el_mejor_ni_la_razon(netlist_3x3: str) -> None:
+    d = cliente.post("/comparar", json={"netlist": netlist_3x3, "omega": 1.6}).json()
+
+    assert d["mejor"] == "sor"
+    assert d["razon"] == "SOR fue el mejor con 40 barridos, menos que Gauss-Seidel (71)."
+
+
+def test_modo_demo_expone_criterios_sin_inventar_el_tiempo_de_seleccion() -> None:
+    netlist = _netlist(50)
+    d = cliente.post("/comparar", json={"netlist": netlist}).json()
+
+    assert d["modo_demo"] is True
+    assert list(d["criterios"]) == list(CRITERIOS_DE_LECTURA)
+    for criterio in d["criterios"].values():
+        assert criterio["metodo"] in METODOS
+        assert criterio["valor"] is not None
+    for fila in d["resultados"]:
+        # El dataset no mide la selección de ω: el total no la incluye y así se dice.
+        assert fila["tiempo_total_s"] == pytest.approx(fila["tiempo_mediano_s"])
+    assert "sin tiempo de selección de ω medido" in d["conclusion"]

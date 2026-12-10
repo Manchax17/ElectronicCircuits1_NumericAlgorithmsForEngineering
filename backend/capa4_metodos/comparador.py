@@ -1,8 +1,8 @@
 """Comparación reproducible de los cuatro métodos iterativos."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import median
-from typing import Literal
+from typing import Iterable, Literal
 
 from .gauss_seidel import gauss_seidel
 from .jacobi import jacobi
@@ -12,6 +12,29 @@ from .ssor import ssor
 from .tipos import MatrizDispersa
 
 MetodoComparacion = Literal["jacobi", "gauss_seidel", "sor", "ssor"]
+CriterioLectura = Literal["iteraciones", "barridos", "tiempo_resolucion", "tiempo_total"]
+
+# Criterio que decide ``mejor``: es el único que selecciona el método recomendado.
+CRITERIO_PRINCIPAL = (
+    "Convergencia con residual máximo admisible; entre los métodos que cumplen, "
+    "menor número de barridos equivalentes y, en empate, menor tiempo mediano de "
+    "resolución. Es el criterio que decide el mejor método. Los cuatro criterios de "
+    "lectura (iteraciones, barridos, tiempo de resolución y tiempo total) pueden "
+    "elegir ganadores distintos y son de lectura académica: no reemplazan al principal."
+)
+
+# Clave del criterio, atributo que lo decide y etiqueta en español, en el orden
+# en que se informan.
+_CRITERIOS_DE_LECTURA: tuple[tuple[CriterioLectura, str, str], ...] = (
+    ("iteraciones", "iteraciones", "menos iteraciones"),
+    ("barridos", "barridos", "menos barridos equivalentes"),
+    ("tiempo_resolucion", "tiempo_mediano_s", "menor tiempo de resolución (mediano)"),
+    (
+        "tiempo_total",
+        "tiempo_total_s",
+        "menor tiempo total (resolución + selección de ω)",
+    ),
+)
 
 
 @dataclass
@@ -25,6 +48,7 @@ class FilaComparacion:
     error_final: float
     residual_max: float
     tiempo_mediano_s: float
+    tiempo_total_s: float
     tiempos_s: list[float]
     repeticiones: int
     omega_sugerido: float | None
@@ -32,6 +56,42 @@ class FilaComparacion:
     estrategia_omega: str | None
     tiempo_seleccion_omega_s: float | None
     historial: list[float]
+
+
+@dataclass
+class FilaCriterio:
+    """Métricas mínimas que deciden los cuatro criterios de lectura.
+
+    Permite calcular los criterios tanto desde una :class:`FilaComparacion` como
+    desde las filas del dataset del Modo Demo, sin duplicar la elección.
+    """
+
+    metodo: str
+    iteraciones: int
+    barridos: int
+    tiempo_mediano_s: float
+    tiempo_total_s: float
+
+    @classmethod
+    def de_fila(cls, fila: FilaComparacion) -> "FilaCriterio":
+        """Resume una fila comparada sin arrastrar tiempos ni historial."""
+        return cls(
+            metodo=fila.metodo,
+            iteraciones=fila.iteraciones,
+            barridos=fila.barridos,
+            tiempo_mediano_s=fila.tiempo_mediano_s,
+            tiempo_total_s=fila.tiempo_total_s,
+        )
+
+
+@dataclass
+class CriterioComparacion:
+    """Ganador de un criterio de lectura y el valor que lo decide."""
+
+    criterio: CriterioLectura
+    etiqueta: str
+    metodo: str | None
+    valor: float | None
 
 
 @dataclass
@@ -45,6 +105,8 @@ class ComparacionMetodos:
     max_iteraciones: int
     repeticiones: int
     residual_admisible: float
+    criterios: list[CriterioComparacion] = field(default_factory=list)
+    criterio_principal: str = CRITERIO_PRINCIPAL
 
 
 _ORDEN_METODOS: tuple[MetodoComparacion, ...] = (
@@ -59,6 +121,34 @@ _NOMBRES = {
     "sor": "SOR",
     "ssor": "SSOR",
 }
+
+
+def _orden_de_metodo(metodo: str) -> int:
+    """Desempate estable por el orden en que se informan los métodos."""
+    return _ORDEN_METODOS.index(metodo) if metodo in _ORDEN_METODOS else len(_ORDEN_METODOS)
+
+
+def criterios_de_lectura(filas: Iterable[FilaCriterio]) -> list[CriterioComparacion]:
+    """Ganador de cada criterio de lectura entre las filas ya elegibles.
+
+    Recibe solo los métodos que convergieron con residual admisible y devuelve,
+    en el orden de ``_CRITERIOS_DE_LECTURA``, el método y el valor que lo ganan.
+    Los empates se resuelven por el orden de los métodos, sin mezclar criterios.
+    """
+    candidatas = list(filas)
+    criterios: list[CriterioComparacion] = []
+    for clave, atributo, etiqueta in _CRITERIOS_DE_LECTURA:
+        if not candidatas:
+            criterios.append(CriterioComparacion(clave, etiqueta, None, None))
+            continue
+        ganadora = min(
+            candidatas,
+            key=lambda fila: (getattr(fila, atributo), _orden_de_metodo(fila.metodo)),
+        )
+        criterios.append(
+            CriterioComparacion(clave, etiqueta, ganadora.metodo, getattr(ganadora, atributo))
+        )
+    return criterios
 
 
 def comparar_metodos(
@@ -77,7 +167,8 @@ def comparar_metodos(
     Cada metodo recibe la misma matriz, tolerancia y maximo, y se ejecuta
     desde el vector inicial cero. SOR y SSOR seleccionan omega una sola vez;
     el costo de esa selección se informa aparte y no se suma a los tiempos de
-    resolución. SSOR se compara por barridos equivalentes, no por iteraciones.
+    resolución: ``tiempo_total_s = tiempo_mediano_s + tiempo_seleccion_omega_s``.
+    SSOR se compara por barridos equivalentes, no por iteraciones.
 
     El ``historial`` de cada fila es el de la **última** repetición: acumular
     los de todas las repeticiones multiplicaría la memoria sin agregar
@@ -87,6 +178,13 @@ def comparar_metodos(
     selección de omega (ver ``seleccionar_omega_sor``). Sus valores por
     defecto son los de la biblioteca; un llamador interactivo puede reducirlos
     para pagar menos latencia a cambio de un barrido menos refinado.
+
+    ``mejor`` y ``razon`` salen del criterio principal (:data:`CRITERIO_PRINCIPAL`):
+    convergencia con residual admisible, menor número de barridos equivalentes y,
+    en empate, menor tiempo mediano. ``criterios`` informa además los cuatro
+    ganadores de lectura (menos iteraciones, menos barridos, menor tiempo de
+    resolución y menor tiempo total) con su valor decisivo; pueden diferir entre
+    sí y del principal, y no cambian a ``mejor``.
 
     Raises:
         ValueError: si ``repeticiones`` es menor que uno.
@@ -122,6 +220,8 @@ def comparar_metodos(
         ultimo = resultados[-1]
         tiempos = [resultado.tiempo_s for resultado in resultados]
         iteraciones = ultimo.iteraciones
+        tiempo_mediano = median(tiempos)
+        tiempo_seleccion = seleccion.tiempo_seleccion_s if seleccion is not None else None
         filas.append(
             FilaComparacion(
                 metodo=metodo,
@@ -130,7 +230,8 @@ def comparar_metodos(
                 barridos=iteraciones * (2 if metodo == "ssor" else 1),
                 error_final=ultimo.historial[-1] if ultimo.historial else 0.0,
                 residual_max=ultimo.residual_max,
-                tiempo_mediano_s=median(tiempos),
+                tiempo_mediano_s=tiempo_mediano,
+                tiempo_total_s=tiempo_mediano + (tiempo_seleccion or 0.0),
                 tiempos_s=tiempos,
                 repeticiones=repeticiones,
                 omega_sugerido=(
@@ -142,9 +243,7 @@ def comparar_metodos(
                 estrategia_omega=(
                     seleccion.estrategia if seleccion is not None else None
                 ),
-                tiempo_seleccion_omega_s=(
-                    seleccion.tiempo_seleccion_s if seleccion is not None else None
-                ),
+                tiempo_seleccion_omega_s=tiempo_seleccion,
                 historial=ultimo.historial,
             )
         )
@@ -205,4 +304,5 @@ def comparar_metodos(
         max_iteraciones=max_iteraciones,
         repeticiones=repeticiones,
         residual_admisible=residual_admisible,
+        criterios=criterios_de_lectura(FilaCriterio.de_fila(fila) for fila in elegibles),
     )

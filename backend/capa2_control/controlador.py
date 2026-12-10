@@ -46,6 +46,12 @@ from capa4_metodos import (
     ssor,
     trabajo_equivalente,
 )
+from capa4_metodos.comparador import (
+    CRITERIO_PRINCIPAL,
+    CriterioComparacion,
+    FilaCriterio,
+    criterios_de_lectura,
+)
 from capa5_servicios import (
     COLORES,
     UMBRAL_ALERTA,
@@ -244,6 +250,7 @@ def _fila_comparacion(fila: FilaComparacion) -> dict:
         "estrategia_omega": fila.estrategia_omega,
         "barridos": fila.barridos,
         "tiempo_mediano_s": fila.tiempo_mediano_s,
+        "tiempo_total_s": fila.tiempo_total_s,
         "tiempo_seleccion_omega_s": fila.tiempo_seleccion_omega_s,
     }
 
@@ -266,17 +273,51 @@ def _razon_del_dataset(filas: list[dict], mejor: str | None) -> str:
     )
 
 
-def _omega_de_la_conclusion(filas: list[dict], omega: float | None) -> float:
-    """ω que rotula la conclusión de la Capa 4.
+def _detalle_omega(filas: list[dict]) -> dict:
+    """ω y costo de selección de cada método, como los pide la conclusión.
 
-    ``generar_conclusion`` recibe un solo ω para SOR y SSOR. Con ω automático
-    ambos pueden diferir: se rotula con el de SOR y cada fila informa el suyo
-    en ``omega_efectivo``. Con ω manual los dos usan el número de la petición.
+    La Capa 4 recibe el ω efectivo de SOR y el de SSOR por separado: en modo
+    automático los elige la heurística y pueden diferir; en modo manual ambos
+    son el número de la petición.
     """
-    if omega is not None:
-        return omega
-    efectivo_sor = next((f["omega_efectivo"] for f in filas if f["metodo"] == "sor"), None)
-    return _omega_de_resolucion(efectivo_sor)
+    por_metodo = {fila["metodo"]: fila for fila in filas}
+
+    def campo(metodo: str, clave: str):
+        return por_metodo.get(metodo, {}).get(clave)
+
+    return {
+        "omega_efectivo_sor": campo("sor", "omega_efectivo"),
+        "omega_efectivo_ssor": campo("ssor", "omega_efectivo"),
+        "omega_sugerido_sor": campo("sor", "omega_sugerido"),
+        "omega_sugerido_ssor": campo("ssor", "omega_sugerido"),
+        "estrategia_sor": campo("sor", "estrategia_omega"),
+        "estrategia_ssor": campo("ssor", "estrategia_omega"),
+        "tiempo_seleccion_sor": campo("sor", "tiempo_seleccion_omega_s"),
+        "tiempo_seleccion_ssor": campo("ssor", "tiempo_seleccion_omega_s"),
+    }
+
+
+def _fila_de_criterio(fila: dict) -> FilaCriterio:
+    """Métricas mínimas de una fila HTTP para los criterios de lectura."""
+    return FilaCriterio(
+        metodo=fila["metodo"],
+        iteraciones=fila["iteraciones"],
+        barridos=fila["barridos"],
+        tiempo_mediano_s=fila["tiempo_mediano_s"],
+        tiempo_total_s=fila["tiempo_total_s"],
+    )
+
+
+def _criterios_http(criterios: list[CriterioComparacion]) -> dict:
+    """Los cuatro criterios de lectura con el valor que decide cada uno."""
+    return {
+        criterio.criterio: {
+            "etiqueta": criterio.etiqueta,
+            "metodo": criterio.metodo,
+            "valor": criterio.valor,
+        }
+        for criterio in criterios
+    }
 
 
 def _trayectoria(
@@ -373,11 +414,19 @@ def comparar(
     Delega en ``comparar_metodos`` (Capa 4): ω propio para SOR y SSOR, barridos
     equivalentes, residual máximo, mediana de tiempos, tiempo de selección de ω
     e ``historial`` por método. La razón del mejor método y el residual admisible
-    también salen del comparador. El mejor método es el del comparador: converge,
-    cumple el residual admisible ``1e-6 · max|b|`` y suma menos barridos; en
-    empate, menor tiempo mediano. ``max_iteraciones_barrido`` y ``refinamientos``
-    se reducen para el camino interactivo (ver
+    también salen del comparador. El mejor método es el del comparador (criterio
+    principal): converge, cumple el residual admisible ``1e-6 · max|b|`` y suma
+    menos barridos; en empate, menor tiempo mediano. ``criterios`` informa además
+    los cuatro ganadores de lectura (menos iteraciones, menos barridos, menor
+    tiempo de resolución y menor tiempo total incluida la selección de ω), que
+    pueden ser métodos distintos del principal. ``max_iteraciones_barrido`` y
+    ``refinamientos`` se reducen para el camino interactivo (ver
     ``PRESUPUESTO_BARRIDO_INTERACTIVO``).
+
+    La conclusión recibe el ω efectivo, el sugerido, la estrategia y el tiempo de
+    selección de SOR y de SSOR por separado, así que rotula a cada uno con el
+    suyo. En Modo Demo no se inventa el costo de selección de ω: el texto dice
+    que el dataset no lo registra.
 
     Si la malla es la 50×50 precalculada con los mismos parámetros, responde
     desde el dataset del Modo Demo (``modo_demo = True``) sin ejecutar la
@@ -417,8 +466,10 @@ def comparar(
                     "barridos": trabajo_equivalente(metodo, resultados[metodo].iteraciones),
                     "tiempo_mediano_s": resultados[metodo].tiempo_s,
                     # El dataset se generó con una sola corrida por método y no
-                    # mide la heurística: no se inventa un costo de selección.
+                    # mide la heurística: no se inventa un costo de selección ni
+                    # se suma al tiempo total.
                     "tiempo_seleccion_omega_s": None,
+                    "tiempo_total_s": resultados[metodo].tiempo_s,
                 }
             )
         n = sistema["n"]
@@ -429,6 +480,7 @@ def comparar(
             else None
         )
         razon = _razon_del_dataset(filas, mejor)
+        criterios = criterios_de_lectura(_fila_de_criterio(fila) for fila in elegibles)
     else:
         sistema = construir_sistema(netlist)
         comparacion = comparar_metodos(
@@ -445,6 +497,7 @@ def comparar(
         mejor = comparacion.mejor
         razon = comparacion.razon
         residual_admisible = comparacion.residual_admisible
+        criterios = comparacion.criterios
 
     return {
         "n": n,
@@ -456,7 +509,13 @@ def comparar(
         "series": series_convergencia({f["metodo"]: f["historial"] for f in filas}),
         "mejor": mejor,
         "razon": razon,
-        "conclusion": generar_conclusion(resultados, _omega_de_la_conclusion(filas, omega)),
+        "criterio_principal": CRITERIO_PRINCIPAL,
+        "criterios": _criterios_http(criterios),
+        "conclusion": generar_conclusion(
+            resultados,
+            modo_demo=precalculado is not None,
+            **_detalle_omega(filas),
+        ),
         "modo_demo": precalculado is not None,
     }
 

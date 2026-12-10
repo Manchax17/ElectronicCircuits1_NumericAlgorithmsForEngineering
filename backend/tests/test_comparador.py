@@ -4,10 +4,13 @@ import copy
 import json
 from pathlib import Path
 from statistics import median
+from types import SimpleNamespace
 
 import pytest
 
-from capa4_metodos import MatrizDispersa, comparar_metodos
+from capa4_metodos import MatrizDispersa, ResultadoSolucion, comparar_metodos, generar_conclusion
+from capa4_metodos import comparador as modulo_comparador
+from capa4_metodos.comparador import CRITERIO_PRINCIPAL
 
 
 FIXTURE_FISICA = Path(__file__).parent / "fixtures" / "malla_3x3_fisica.json"
@@ -185,3 +188,199 @@ def test_repeticiones_debe_ser_positivo_y_matriz_no_se_modifica() -> None:
     comparar_metodos(matriz, tolerancia=TOLERANCIA, repeticiones=REPETICIONES)
 
     assert matriz == original
+
+
+# --------------------------------------------------------------------------- #
+# T2 — la conclusion distingue el omega de SOR y el de SSOR (analizador)
+# --------------------------------------------------------------------------- #
+
+
+def _solucion(
+    iteraciones: int, tiempo_s: float, convergio: bool = True, residual_max: float = 1e-10
+) -> ResultadoSolucion:
+    """Resultado minimo de la Capa 4 para ejercitar la conclusion."""
+    return ResultadoSolucion(
+        potenciales=[],
+        iteraciones=iteraciones,
+        tiempo_s=tiempo_s,
+        convergio=convergio,
+        residual_max=residual_max,
+        historial=[1.0] * iteraciones,
+    )
+
+
+def test_conclusion_distingue_el_omega_de_sor_y_el_de_ssor() -> None:
+    texto = generar_conclusion(
+        {"sor": _solucion(30, 0.004), "ssor": _solucion(40, 0.006)},
+        omega_efectivo_sor=1.72,
+        omega_efectivo_ssor=1.35,
+        omega_sugerido_sor=1.72,
+        omega_sugerido_ssor=1.35,
+        estrategia_sor="young",
+        estrategia_ssor="semilla_ssor",
+        tiempo_seleccion_sor=0.002,
+        tiempo_seleccion_ssor=0.003,
+    )
+
+    assert "SOR con ω=1.72" in texto
+    assert "SSOR con ω=1.35" in texto
+    for magnitud in (
+        "30 iteraciones",
+        "barridos equivalentes",
+        "residual máximo 1.00e-10 (convergió)",
+        "tiempo de resolución 0.004 s",
+        "tiempo de selección de ω 0.002 s",
+        "tiempo total 0.006 s",
+        "tiempo de selección de ω 0.003 s",
+        "tiempo total 0.009 s",
+    ):
+        assert magnitud in texto, magnitud
+
+
+def test_conclusion_presenta_el_omega_como_sugerencia_y_no_como_optimo() -> None:
+    texto = generar_conclusion(
+        {"sor": _solucion(30, 0.004), "ssor": _solucion(40, 0.006)},
+        omega_efectivo_sor=1.72,
+        omega_efectivo_ssor=1.35,
+        estrategia_sor="young",
+        estrategia_ssor="semilla_ssor",
+    )
+
+    assert "hipótesis de Young" in texto
+    assert "no un óptimo global" in texto
+    assert "no es un óptimo demostrado" in texto
+
+
+def test_conclusion_en_modo_demo_no_inventa_tiempo_de_seleccion() -> None:
+    texto = generar_conclusion(
+        {"sor": _solucion(40, 0.005), "ssor": _solucion(50, 0.007)},
+        omega_efectivo_sor=1.6,
+        omega_efectivo_ssor=1.6,
+        estrategia_sor="demo",
+        estrategia_ssor="demo",
+        modo_demo=True,
+    )
+
+    assert "sin tiempo de selección de ω medido" in texto
+    assert "dataset del Modo Demo" in texto
+    assert "tiempo total no informado" in texto
+
+
+# --------------------------------------------------------------------------- #
+# T3 — cuatro criterios de mejor metodo, con su valor decisivo
+# --------------------------------------------------------------------------- #
+
+
+CRITERIOS_ESPERADOS = ("iteraciones", "barridos", "tiempo_resolucion", "tiempo_total")
+ATRIBUTO_DEL_CRITERIO = {
+    "iteraciones": "iteraciones",
+    "barridos": "barridos",
+    "tiempo_resolucion": "tiempo_mediano_s",
+    "tiempo_total": "tiempo_total_s",
+}
+
+
+def test_tiempo_total_suma_resolucion_y_seleccion_de_omega() -> None:
+    comparacion = comparar_metodos(
+        cargar_malla_fisica_3x3(), tolerancia=TOLERANCIA, repeticiones=REPETICIONES
+    )
+
+    for fila in comparacion.filas:
+        seleccion = fila.tiempo_seleccion_omega_s or 0.0
+        assert fila.tiempo_total_s == pytest.approx(fila.tiempo_mediano_s + seleccion)
+
+
+def test_expone_cuatro_criterios_con_su_valor_decisivo() -> None:
+    comparacion = comparar_metodos(
+        cargar_malla_fisica_3x3(), tolerancia=TOLERANCIA, repeticiones=REPETICIONES
+    )
+    filas = {fila.metodo: fila for fila in comparacion.filas}
+    criterios = {criterio.criterio: criterio for criterio in comparacion.criterios}
+
+    assert tuple(criterios) == CRITERIOS_ESPERADOS
+    for clave, criterio in criterios.items():
+        assert criterio.etiqueta, clave
+        assert criterio.metodo in filas, clave
+        assert criterio.valor == getattr(filas[criterio.metodo], ATRIBUTO_DEL_CRITERIO[clave])
+        elegibles = [f for f in comparacion.filas if f.convergio and f.residual_max <= comparacion.residual_admisible]
+        assert criterio.valor == min(
+            getattr(fila, ATRIBUTO_DEL_CRITERIO[clave]) for fila in elegibles
+        ), clave
+    # El criterio principal sigue siendo el que decide ``mejor``.
+    assert comparacion.criterio_principal == CRITERIO_PRINCIPAL
+    assert comparacion.mejor == "sor"
+
+
+def _solver_fijo(iteraciones: int, tiempo_s: float):
+    """Solver que no itera: fija las metricas para aislar los criterios."""
+
+    def solver(matriz, tolerancia, omega, max_iteraciones):
+        return ResultadoSolucion(
+            potenciales=[0.0] * matriz.n,
+            iteraciones=iteraciones,
+            tiempo_s=tiempo_s,
+            convergio=True,
+            residual_max=1e-12,
+            historial=[1.0] * iteraciones,
+        )
+
+    return solver
+
+
+def _seleccion_fija(omega: float, tiempo_seleccion_s: float) -> SimpleNamespace:
+    return SimpleNamespace(
+        omega_sugerido=omega,
+        omega_efectivo=omega,
+        estrategia="young",
+        tiempo_seleccion_s=tiempo_seleccion_s,
+    )
+
+
+def test_los_cuatro_criterios_pueden_dar_ganadores_distintos(monkeypatch) -> None:
+    """Caso sintetico: menos iteraciones no es menor tiempo total.
+
+    SOR resuelve mas rapido que nadie, pero su seleccion de omega cuesta mas
+    que toda la resolucion de Gauss-Seidel; SSOR necesita menos iteraciones y
+    SOR menos barridos equivalentes. Los cuatro criterios dan ganadores
+    distintos y ninguno mueve el criterio principal.
+    """
+    monkeypatch.setattr(modulo_comparador, "jacobi", _solver_fijo(300, 0.0020))
+    monkeypatch.setattr(modulo_comparador, "gauss_seidel", _solver_fijo(100, 0.0010))
+    monkeypatch.setattr(modulo_comparador, "sor", _solver_fijo(15, 0.0005))
+    monkeypatch.setattr(modulo_comparador, "ssor", _solver_fijo(10, 0.0030))
+    monkeypatch.setattr(
+        modulo_comparador, "seleccionar_omega_sor", lambda *a, **k: _seleccion_fija(1.7, 0.0100)
+    )
+    monkeypatch.setattr(
+        modulo_comparador, "seleccionar_omega_ssor", lambda *a, **k: _seleccion_fija(1.4, 0.0001)
+    )
+
+    comparacion = comparar_metodos(
+        cargar_malla_fisica_3x3(), tolerancia=TOLERANCIA, repeticiones=1
+    )
+    criterios = {criterio.criterio: criterio for criterio in comparacion.criterios}
+
+    assert (criterios["iteraciones"].metodo, criterios["iteraciones"].valor) == ("ssor", 10)
+    assert (criterios["barridos"].metodo, criterios["barridos"].valor) == ("sor", 15)
+    assert (criterios["tiempo_resolucion"].metodo, criterios["tiempo_resolucion"].valor) == (
+        "sor",
+        0.0005,
+    )
+    assert (criterios["tiempo_total"].metodo, criterios["tiempo_total"].valor) == (
+        "gauss_seidel",
+        0.0010,
+    )
+    assert criterios["iteraciones"].metodo != criterios["tiempo_total"].metodo
+    assert criterios["tiempo_resolucion"].metodo != criterios["tiempo_total"].metodo
+    # El criterio principal (convergencia, residual y barridos) no cambia.
+    assert comparacion.mejor == "sor"
+
+
+def test_conclusion_conserva_el_omega_unico_de_los_llamadores_anteriores() -> None:
+    """PRESERVE: con un solo ω posicional, SOR y SSOR se rotulan con ese valor."""
+    texto = generar_conclusion(
+        {"sor": _solucion(30, 0.004), "ssor": _solucion(40, 0.006)}, 1.6
+    )
+
+    assert "SOR con ω=1.6" in texto
+    assert "SSOR con ω=1.6" in texto
