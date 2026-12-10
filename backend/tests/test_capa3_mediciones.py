@@ -59,6 +59,12 @@ class LecturaTest(unittest.TestCase):
         self.assertEqual(m.mediciones, [])
         self.assertEqual(m.nodos_sin_medicion, list(range(9)))
         self.assertIsNone(m.incertidumbre_V)
+        # Solo los metadatos que muestra la vista Validación: un comentario con
+        # "Palabra: …" no debe colarse como metadato.
+        self.assertEqual(
+            set(m.metadatos),
+            {"instrumento", "fecha", "incertidumbre_V", "responsable", "condiciones", "conclusion"},
+        )
 
 
 class ErroresTest(unittest.TestCase):
