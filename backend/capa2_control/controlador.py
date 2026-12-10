@@ -108,7 +108,7 @@ def parametros_por_defecto() -> dict:
             "r_serie_ohm": R_SERIE_OHM,
         },
         "mallas": [
-            {"filas": 3, "columnas": 3, "etiqueta": "3×3 (montaje físico)"},
+            {"filas": 3, "columnas": 3, "etiqueta": "3×3 (validada en Tinkercad)"},
             {"filas": 10, "columnas": 10, "etiqueta": "10×10"},
             {"filas": 20, "columnas": 20, "etiqueta": "20×20"},
             {"filas": 50, "columnas": 50, "etiqueta": "50×50 (Modo Demo)"},

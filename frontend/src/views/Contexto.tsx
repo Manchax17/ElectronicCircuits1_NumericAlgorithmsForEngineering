@@ -98,8 +98,9 @@ export default function Contexto({ onComenzar }: Props) {
             </p>
             <p>
               Además, en campo se emplean instrumentos como telurómetros y multímetros para validar el diseño y medir la
-              resistencia de puesta a tierra. En este proyecto, la malla 3×3 se arma en protoboard y se mide con
-              multímetro para contrastarla con la simulación.
+              resistencia de puesta a tierra. En este proyecto, la malla 3×3 se arma en Tinkercad, un simulador de
+              circuitos, y sus lecturas se contrastan con la simulación de GroundSafe: es una validación cruzada entre
+              simuladores, no una medición en campo.
             </p>
           </div>
           <figure className="ilustracion ilustracion--ancha">

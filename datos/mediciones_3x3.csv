@@ -1,10 +1,12 @@
 # Mediciones físicas de la malla 3×3 (Sprint 3, guía 2.7 y 3.5).
 # PLANTILLA SIN DATOS: completar con las lecturas reales del montaje. No usar valores ficticios.
-# Formato: docs/formato_mediciones.md. Nodos 0-based; medido_V respecto a GND, en voltios.
+# Ver docs/formato_mediciones.md y docs/guia_montaje_3x3.md. Nodos 0-based; medido_V respecto a GND, en voltios.
 # instrumento:
 # fecha:
 # incertidumbre_V:
+# responsable:
 # condiciones: fuente de 5 V con 220 Ω en el nodo 4; enlaces de 1 kΩ; fugas de 10 kΩ
+# conclusion:
 nodo,medido_V,observacion
 0,,
 1,,
