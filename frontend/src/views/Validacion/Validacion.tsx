@@ -13,8 +13,8 @@ import type {
   ResultadoSimulacion,
 } from '../../tipos'
 
-/** Foto del montaje: se coloca en frontend/public/validacion/ y aparece sola. */
-const RUTA_FOTO = `${import.meta.env.BASE_URL}validacion/montaje_3x3.jpg`
+/** Captura del circuito en Tinkercad: se coloca en frontend/public/validacion/ y aparece sola. */
+const RUTA_CAPTURA = `${import.meta.env.BASE_URL}validacion/tinkercad_3x3.png`
 const MAX_BYTES = 1024 * 1024
 
 const ESTADOS: Record<EstadoValidacion, { etiqueta: string; clase: string }> = {
@@ -37,7 +37,8 @@ interface Props {
 }
 
 /**
- * Vista Validación (Sprint 3, guía 3.5): malla 3×3 del montaje frente a las mediciones físicas.
+ * Vista Validación (Sprint 3, guía 3.5): malla 3×3 de GroundSafe frente a las lecturas de Tinkercad.
+ * Decisión del equipo (2026-12-09): no hay montaje físico; es una validación cruzada entre simuladores.
  * La simulación llega de POST /simular y la comparación de POST /validacion; el navegador no calcula
  * errores ni inventa lecturas: lo que falta se muestra como "pendiente".
  */
@@ -52,7 +53,7 @@ export default function Validacion({ servidor, errorConexion }: Props) {
   const [enviando, setEnviando] = useState(false)
   const entrada = useRef<HTMLInputElement>(null)
 
-  // Malla 3×3 del montaje (sin nodo de falla) y su simulación con los parámetros por defecto del servidor.
+  // Malla 3×3 de referencia (nodo de falla por defecto: el central) y su simulación con los parámetros por defecto del servidor.
   useEffect(() => {
     if (!servidor) return
     let vigente = true
@@ -102,14 +103,14 @@ export default function Validacion({ servidor, errorConexion }: Props) {
   }
 
   const descargarPlantilla = () => {
-    if (malla) descargarTexto(plantillaCsv(malla.estructura.n), 'mediciones_3x3.csv')
+    if (malla) descargarTexto(plantillaCsv(malla.estructura.n), 'mediciones_tinkercad_3x3.csv')
   }
 
   if (!servidor || errorCarga) {
     const falla = errorCarga ?? errorConexion
     return (
       <main className="pagina">
-        <h1 className="titulo-principal">Validación física de la malla 3×3</h1>
+        <h1 className="titulo-principal">Validación de la malla 3×3</h1>
         {falla ? <p className="aviso aviso--error">{falla}</p> : <Spinner texto="Conectando con el servidor…" />}
       </main>
     )
@@ -123,25 +124,31 @@ export default function Validacion({ servidor, errorConexion }: Props) {
   return (
     <main className="pagina validacion">
       <header className="validacion__titulo">
-        <h1 className="titulo-principal">Validación física de la malla 3×3</h1>
+        <h1 className="titulo-principal">Validación de la malla 3×3</h1>
         <span className={`validacion__estado ${ESTADOS[estado].clase}`}>{ESTADOS[estado].etiqueta}</span>
       </header>
 
+      <p className="aviso aviso--info validacion__aviso">
+        Las lecturas provienen de <strong>Tinkercad</strong>, un simulador de circuitos externo. Es una{' '}
+        <strong>validación cruzada entre simuladores</strong>: comprueba que la netlist y el solver de GroundSafe
+        reproducen el mismo circuito, no que el modelo coincida con un montaje físico, que no se realizó.
+      </p>
+
       <Tarjeta
-        titulo="Mediciones del montaje"
+        titulo="Lecturas de Tinkercad"
         acciones={
           <div className="validacion__acciones">
             <button className="boton boton--contorno" onClick={descargarPlantilla} disabled={!malla}>
               <IconoDescarga /> Plantilla CSV
             </button>
             <button className="boton" onClick={() => entrada.current?.click()} disabled={!malla || enviando}>
-              {enviando ? <Spinner /> : null} Cargar mediciones
+              {enviando ? <Spinner /> : null} Cargar lecturas
             </button>
             <input
               ref={entrada}
               type="file"
               accept=".csv,.txt,text/csv"
-              aria-label="Archivo de mediciones"
+              aria-label="Archivo de lecturas de Tinkercad"
               hidden
               onChange={(evento) => {
                 const elegido = evento.target.files?.[0]
@@ -162,11 +169,11 @@ export default function Validacion({ servidor, errorConexion }: Props) {
         {respuesta && archivo && (
           <p className="validacion__archivo">
             Archivo: <strong>{archivo}</strong> · {comparacion?.resumen.n_medidos} de {comparacion?.resumen.n_nodos} nodos
-            medidos
+            con lectura
           </p>
         )}
         <div className="validacion__montaje">
-          <FotoMontaje />
+          <CapturaTinkercad />
           <dl className="resumen validacion__ficha">
             {FICHA.map(({ clave, titulo }) => (
               <Dato key={clave} titulo={titulo}>
@@ -198,7 +205,7 @@ export default function Validacion({ servidor, errorConexion }: Props) {
         )}
       </Tarjeta>
 
-      <Tarjeta titulo="Simulación frente a medición">
+      <Tarjeta titulo="GroundSafe frente a Tinkercad">
         {potenciales ? (
           <TablaNodos potenciales={potenciales} respuesta={respuesta} />
         ) : (
@@ -216,7 +223,8 @@ export default function Validacion({ servidor, errorConexion }: Props) {
           </div>
         ) : (
           <p className="validacion__pendiente-texto">
-            <Pendiente /> El equipo la redacta tras medir y la escribe en el CSV como <code># conclusion: …</code>
+            <Pendiente /> El equipo la redacta tras cargar las lecturas y la escribe en el CSV como{' '}
+            <code># conclusion: …</code>
           </p>
         )}
       </Tarjeta>
@@ -234,8 +242,8 @@ function TablaNodos({ potenciales, respuesta }: { potenciales: number[]; respues
           <tr>
             <th>Nodo</th>
             <th>V simulado</th>
-            <th>V medido</th>
-            <th title="V simulado − V medido">Error</th>
+            <th>V Tinkercad</th>
+            <th title="V simulado − V Tinkercad">Error</th>
             <th>|Error|</th>
             <th>Error relativo</th>
             <th>Observación</th>
@@ -258,7 +266,7 @@ function TablaNodos({ potenciales, respuesta }: { potenciales: number[]; respues
                   ) : f.relativo_omitido ? (
                     <span
                       className="validacion__omitido"
-                      title={`|V medido| < ${umbral} V: el porcentaje no tendría significado`}
+                      title={`|V Tinkercad| < ${umbral} V: el porcentaje no tendría significado`}
                     >
                       omitido
                     </span>
@@ -300,11 +308,11 @@ function Resumen({ comparacion }: { comparacion: NonNullable<RespuestaValidacion
       <Indicador
         titulo="Relativos omitidos"
         valor={String(r.n_relativos_omitidos)}
-        detalle={`|V medido| < ${r.umbral_relativo_V} V`}
+        detalle={`|V Tinkercad| < ${r.umbral_relativo_V} V`}
       />
       {r.nodos_sin_medicion.length > 0 && (
         <Indicador
-          titulo="Nodos sin medición"
+          titulo="Nodos sin lectura"
           valor={`${r.nodos_sin_medicion.length === 1 ? 'nodo' : 'nodos'} ${r.nodos_sin_medicion.join(', ')}`}
           detalle="excluidos del resumen"
         />
@@ -313,7 +321,7 @@ function Resumen({ comparacion }: { comparacion: NonNullable<RespuestaValidacion
   )
 }
 
-function FotoMontaje() {
+function CapturaTinkercad() {
   const [falta, setFalta] = useState(false)
   return (
     <figure className="validacion__foto">
@@ -321,13 +329,17 @@ function FotoMontaje() {
         <div className="validacion__foto-vacia">
           <Pendiente />
           <span>
-            Foto del montaje: guardarla como <code>frontend/public/validacion/montaje_3x3.jpg</code>
+            Captura de Tinkercad: guardarla como <code>frontend/public/validacion/tinkercad_3x3.png</code>
           </span>
         </div>
       ) : (
-        <img src={RUTA_FOTO} alt="Montaje de la malla 3×3 en protoboard" onError={() => setFalta(true)} />
+        <img
+          src={RUTA_CAPTURA}
+          alt="Malla 3×3 armada en Tinkercad con el multímetro virtual"
+          onError={() => setFalta(true)}
+        />
       )}
-      <figcaption>Montaje físico de la malla 3×3</figcaption>
+      <figcaption>Malla 3×3 en Tinkercad (simulador externo)</figcaption>
     </figure>
   )
 }
@@ -381,11 +393,11 @@ function formatoMetadato(clave: string, valor: string): string {
   return clave === 'incertidumbre_V' && !/v\s*$/i.test(valor) ? `± ${valor} V` : valor
 }
 
-/** Plantilla vacía para el montaje: solo encabezados y nodos, nunca lecturas. */
+/** Plantilla vacía para las lecturas de Tinkercad: solo encabezados y nodos, nunca lecturas. */
 function plantillaCsv(n: number): string {
   const cabecera = [
-    '# Mediciones físicas de la malla 3×3 (formato: docs/formato_mediciones.md). Nodos 0-based, voltios respecto a GND.',
-    '# instrumento:',
+    '# Lecturas de la malla 3×3 en Tinkercad, simulador externo (formato: docs/formato_mediciones.md). Nodos 0-based, voltios respecto a GND.',
+    '# instrumento: Tinkercad (simulador externo, no es una medición física)',
     '# fecha:',
     '# incertidumbre_V:',
     '# responsable:',
