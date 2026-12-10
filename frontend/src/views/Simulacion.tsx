@@ -8,11 +8,13 @@ import {
   IconoReiniciar,
 } from '../components/Iconos'
 import CircuitoVirtual from '../components/CircuitoVirtual'
+import EcuacionNodo from '../components/EcuacionNodo'
 import MapaCalor from '../components/MapaCalor'
 import PasoAPaso from '../components/PasoAPaso'
 import Spinner from '../components/Spinner'
 import Tarjeta from '../components/Tarjeta'
 import VisorNetlist from '../components/VisorNetlist'
+import { derivarEcuacion, formulaNodal } from '../ecuacionNodo'
 import { COLORES, ETIQUETAS, NOMBRE_METODO, USA_OMEGA, estadoSemaforo, formatoV, porcentajeLimite } from '../semaforo'
 import { api, descargarTexto, ErrorApi } from '../services/api'
 import { cuerpoSolver, type Solicitud } from '../solicitud'
@@ -215,14 +217,25 @@ export default function Simulacion({ solicitud, onNueva }: Props) {
 
       <Tarjeta titulo="Análisis del Método Iterativo" icono={<IconoCalculadora />}>
         <Comparacion solicitud={solicitud} />
-        {resultado &&
-          (trayectoria ? (
-            <PasoAPaso trayectoria={trayectoria} indice={paso} onCambiar={setPaso} limite={limite} />
-          ) : (
-            <p className="aviso aviso--info">
-              El paso a paso por iteración está disponible para mallas de hasta 100 nodos (10×10).
-            </p>
-          ))}
+        {resultado && (
+          <>
+            {trayectoria ? (
+              <PasoAPaso trayectoria={trayectoria} indice={paso} onCambiar={setPaso} limite={limite} />
+            ) : (
+              <p className="aviso aviso--info">
+                El paso a paso por iteración está disponible para mallas de hasta 100 nodos (10×10).
+              </p>
+            )}
+            <EcuacionNodo
+              estructura={estructura}
+              metodo={resultado.metodo}
+              omega={resultado.omega}
+              potenciales={potencialesMostrados}
+              iteracion={trayectoria ? trayectoria[paso].iteracion : null}
+              hayTrayectoria={trayectoria !== null}
+            />
+          </>
+        )}
       </Tarjeta>
     </main>
   )
@@ -245,7 +258,7 @@ function InfoNodo({
   const v = potenciales[nodo]
   const porcentaje = porcentajeLimite(v, limite)
   const estado = estadoSemaforo(porcentaje)
-  const ecuacion = solicitud.estructura.ecuaciones[nodo]
+  const derivacion = derivarEcuacion(solicitud.estructura, nodo)
   return (
     <div className="info-nodo">
       <div className="info-nodo__titulo">
@@ -258,7 +271,7 @@ function InfoNodo({
       </div>
       <div className="info-nodo__ecuacion">
         <span>Ecuación nodal (G en mS, I en mA):</span>
-        <code>{ecuacion.texto}</code>
+        <code>{formulaNodal(derivacion)}</code>
       </div>
     </div>
   )
