@@ -3,7 +3,7 @@
 GroundSafe Analytics calcula los potenciales de una malla de puesta a tierra, modelada como una red de
 resistencias. Resuelve `G·V = I` con Jacobi, Gauss-Seidel, SOR o SSOR y clasifica cada nodo con un semáforo
 de seguridad. Además propone modificaciones resistivas cuando la malla supera el límite, y compara la
-simulación con las mediciones del montaje físico.
+simulación de la malla 3×3 con las lecturas del mismo circuito en Tinkercad.
 
 Este manual explica cómo:
 
@@ -95,7 +95,7 @@ La barra amarilla superior da acceso a las vistas:
 | --- | --- |
 | **Contexto** | Explica el problema físico (tensión de paso y de toque), la norma IEEE Std 80 y el enfoque del proyecto. |
 | **Inicio** | Prepara el circuito y los parámetros del método, y lanza la simulación. |
-| **Validación** | Compara la malla 3×3 simulada con las mediciones del montaje físico. |
+| **Validación** | Compara la malla 3×3 simulada con las lecturas del mismo circuito en Tinkercad (validación cruzada entre simuladores). |
 | **Casos** | Muestra los escenarios de estudio con su mapa de calor y su veredicto. |
 
 Durante una simulación, la barra muestra **Volver al Inicio**.
@@ -234,17 +234,27 @@ código real y marcada como ejemplo.
 
 ## 7. Consultar la validación
 
-La vista **Validación** compara la malla 3×3 del montaje con los voltajes medidos en el circuito físico.
+La vista **Validación** compara la malla 3×3 calculada por GroundSafe con las lecturas del mismo circuito armado
+en **Tinkercad**, un simulador de circuitos externo.
 
-### 7.1 Preparar las mediciones
+> **Es una validación cruzada entre simuladores, no una validación experimental.** El equipo decidió no hacer
+> el montaje físico. Tinkercad resuelve el mismo circuito con componentes ideales, así que la comparación
+> comprueba que la netlist y el solver de GroundSafe reproducen ese circuito; no demuestra que el modelo
+> coincida con mediciones reales. Se esperan diferencias muy pequeñas, del orden de la resolución con la que se
+> anotan las lecturas. La vista lo indica con un aviso arriba.
 
-1. Pulse **Plantilla CSV** para descargar el archivo vacío.
-2. Rellénelo con las lecturas del multímetro, en voltios respecto a GND:
+### 7.1 Preparar las lecturas
+
+1. Arme la malla 3×3 en Tinkercad y lea los nueve potenciales con su multímetro virtual. El circuito, la
+   numeración de nodos y el procedimiento están en [`guia_montaje_3x3.md`](guia_montaje_3x3.md) §3–§6.
+2. Pulse **Plantilla CSV** para descargar el archivo vacío (`mediciones_tinkercad_3x3.csv`). También está en
+   `datos/mediciones_tinkercad_3x3.csv`.
+3. Rellénelo con las lecturas, en voltios respecto a GND:
 
 ```csv
-# instrumento: Multímetro digital, escala 20 V DC
-# fecha: 2026-12-07
-# incertidumbre_V: 0.01
+# instrumento: Tinkercad (simulador externo, no es una medición física)
+# fecha: 2026-12-09
+# incertidumbre_V: 0.001
 # responsable: …
 # condiciones: fuente de 5 V con 220 Ω en el nodo 4
 # conclusion: …
@@ -255,28 +265,29 @@ nodo,medido_V,observacion
 ```
 
 - Los nodos van de 0 a 8.
-- Si deja vacío `medido_V`, ese nodo cuenta como **sin medición**.
+- Si deja vacío `medido_V`, ese nodo cuenta como **sin lectura**.
+- `incertidumbre_V` es la resolución con la que se anotan las lecturas (0.001 si se copian tres decimales).
 - Se acepta `,` como separador, o `;` con coma decimal (lo que exporta una hoja de cálculo en español).
 - El formato completo está en [`formato_mediciones.md`](formato_mediciones.md).
 
-3. Pulse **Cargar mediciones** y elija el archivo.
+4. Pulse **Cargar lecturas** y elija el archivo.
 
 ### 7.2 Leer la comparación
 
-- **Estado:** **Pendiente** si no hay mediciones, **Parcial** si faltan algunas y **Completa** si están las nueve.
+- **Estado:** **Pendiente** si no hay lecturas, **Parcial** si faltan algunas y **Completa** si están las nueve.
 - **Ficha:** instrumento, fecha, incertidumbre, responsable y condiciones, tomados del CSV.
-- **Foto del montaje:** se muestra si existe `frontend/public/validacion/montaje_3x3.jpg`.
+- **Captura de Tinkercad:** se muestra si existe `frontend/public/validacion/tinkercad_3x3.png`.
 - **Tabla por nodo:**
 
 | Columna | Significado |
 | --- | --- |
 | V simulado | Potencial calculado por el método. |
-| V medido | Lectura del CSV, o *pendiente*. |
-| Error | V simulado − V medido. Positivo: la simulación queda por encima. |
+| V Tinkercad | Lectura del CSV, o *pendiente*. |
+| Error | V simulado − V Tinkercad. Positivo: GroundSafe queda por encima. |
 | \|Error\| | Error absoluto. |
-| Error relativo | 100·\|error\| / \|V medido\|. Aparece como *omitido* cuando la lectura es menor que 0,01 V o que la incertidumbre declarada, porque ese porcentaje no tendría significado. |
+| Error relativo | 100·\|error\| / \|V Tinkercad\|. Aparece como *omitido* cuando la lectura es menor que 0,01 V o que la incertidumbre declarada, porque ese porcentaje no tendría significado. |
 
-- **Resumen:** error absoluto medio y máximo, sesgo, error relativo medio y máximo, y nodos sin medición.
+- **Resumen:** error absoluto medio y máximo, sesgo, error relativo medio y máximo, y nodos sin lectura.
 - **Conclusión:** el texto de la línea `# conclusion:` del CSV.
 
 Todos los errores los calcula el backend. Si el CSV tiene un problema, por ejemplo un nodo repetido, se muestra
@@ -325,7 +336,7 @@ Un caso sin `filas`/`columnas` ni `netlist` se muestra como *pendiente*.
 | No aparece el paso a paso | La malla tiene más de 100 nodos. |
 | **Proponer solución** está desactivado | La simulación aún corre o no convergió. |
 | «El backend todavía no expone POST /solucion» o «… POST /validacion» | Esa parte del backend aún no está disponible. La vista muestra *pendiente* en lugar de valores. |
-| La foto del montaje dice *pendiente* | Falta el archivo `frontend/public/validacion/montaje_3x3.jpg`. |
+| La captura de Tinkercad dice *pendiente* | Falta el archivo `frontend/public/validacion/tinkercad_3x3.png`. |
 
 ---
 
@@ -363,8 +374,8 @@ arrancados. Marque cada prueba antes de la demo.
 | UI-11 | Editar la netlist sin cargarla. | Aviso «La netlist cambió…»; **Iniciar Simulación** y **Guardar .net** desactivados. |
 | UI-12 | **Guardar .net** y volver a importar ese archivo. | El texto importado es idéntico al guardado. |
 | UI-13 | Escribir ω = 2,5 en SOR. | Error «ω debe estar en (0, 2).» y simulación bloqueada. |
-| UI-14 | Abrir **Validación** sin mediciones. | Estado **Pendiente**: 9 filas con V simulado y el resto *pendiente*. La foto aparece como pendiente si no existe. |
-| UI-15 | **Plantilla CSV**, rellenarla y **Cargar mediciones**. | Estado **Parcial** o **Completa**, errores por nodo, resumen y conclusión. |
+| UI-14 | Abrir **Validación** sin lecturas. | Aviso de validación cruzada con Tinkercad. Estado **Pendiente**: 9 filas con V simulado y el resto *pendiente*. La captura aparece como pendiente si no existe. |
+| UI-15 | **Plantilla CSV**, rellenarla y **Cargar lecturas**. | Estado **Parcial** o **Completa**, errores por nodo, resumen y conclusión. |
 | UI-16 | Cargar un CSV con un nodo repetido. | «Línea N: El nodo X ya aparece en la línea M.» y se conservan los datos anteriores. |
 | UI-17 | Abrir **Casos**. | Un caso por escenario: definidos con mapa y veredicto; los no definidos, *pendiente*. |
 | UI-18 | En un caso, pulsar **Abrir en Simulación**. | La vista Simulación muestra la red del caso. |
