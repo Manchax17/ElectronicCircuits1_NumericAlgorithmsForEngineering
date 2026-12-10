@@ -12,6 +12,10 @@ import type {
   RespuestaValidacion,
   ResultadoSimulacion,
 } from '../../tipos'
+// Lecturas versionadas en el repositorio: la vista las carga sola al abrirse (vacías = estado "pendiente").
+import LECTURAS_REPOSITORIO from '../../../../datos/mediciones_tinkercad_3x3.csv?raw'
+
+const ORIGEN_REPOSITORIO = 'datos/mediciones_tinkercad_3x3.csv (repositorio)'
 
 /** Captura del circuito en Tinkercad: se coloca en frontend/public/validacion/ y aparece sola. */
 const RUTA_CAPTURA = `${import.meta.env.BASE_URL}validacion/tinkercad_3x3.png`
@@ -52,8 +56,11 @@ export default function Validacion({ servidor, errorConexion }: Props) {
   const [sinEndpoint, setSinEndpoint] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const entrada = useRef<HTMLInputElement>(null)
+  // Un archivo elegido a mano tiene prioridad sobre las lecturas del repositorio.
+  const cargaManual = useRef(false)
 
-  // Malla 3×3 de referencia (nodo de falla por defecto: el central) y su simulación con los parámetros por defecto del servidor.
+  // Malla 3×3 de referencia (nodo de falla por defecto: el central), su simulación con los parámetros por
+  // defecto del servidor y la comparación con las lecturas de Tinkercad del repositorio.
   useEffect(() => {
     if (!servidor) return
     let vigente = true
@@ -64,6 +71,23 @@ export default function Validacion({ servidor, errorConexion }: Props) {
         setMalla(m)
         const r = await api.simular({ ...cuerpoSolver(m, servidor), metodo: servidor.metodo, limite_v: servidor.limite_v })
         if (vigente) setSimulacion(r)
+        try {
+          const v = await api.validacion({
+            ...cuerpoSolver(m, servidor),
+            metodo: servidor.metodo,
+            mediciones_csv: LECTURAS_REPOSITORIO.replace(/^﻿/, ''),
+          })
+          if (vigente && !cargaManual.current) {
+            setArchivo(ORIGEN_REPOSITORIO)
+            setRespuesta(v)
+          }
+        } catch (e) {
+          // Sin POST /validacion no hay nada que mostrar; un CSV mal escrito sí se avisa.
+          const sinRuta = e instanceof ErrorApi && (e.estado === 404 || e.estado === 405)
+          if (vigente && !cargaManual.current && !sinRuta) {
+            setErrorArchivo(`${ORIGEN_REPOSITORIO}: ${mensaje(e)}`)
+          }
+        }
       })
       .catch((e: unknown) => vigente && setErrorCarga(mensaje(e)))
     return () => {
@@ -72,6 +96,7 @@ export default function Validacion({ servidor, errorConexion }: Props) {
   }, [servidor])
 
   const importar = async (elegido: File) => {
+    cargaManual.current = true
     setErrorArchivo(null)
     setSinEndpoint(false)
     if (!/\.(csv|txt)$/i.test(elegido.name)) {

@@ -109,7 +109,7 @@ Durante una simulación, la barra muestra **Volver al Inicio**.
 
 ### 4.1 Generar una malla
 
-1. En **Malla** elija el tamaño: 3×3 (el montaje físico), 10×10, 20×20 o 50×50.
+1. En **Malla** elija el tamaño: 3×3 (la validada en Tinkercad), 10×10, 20×20 o 50×50.
 2. Opcional: en **Nodo de falla** escriba el nodo donde se inyecta la corriente. Si lo deja vacío, se usa el nodo central.
 3. Pulse **Generar netlist**.
 
@@ -270,7 +270,9 @@ nodo,medido_V,observacion
 - Se acepta `,` como separador, o `;` con coma decimal (lo que exporta una hoja de cálculo en español).
 - El formato completo está en [`formato_mediciones.md`](formato_mediciones.md).
 
-4. Pulse **Cargar lecturas** y elija el archivo.
+4. Guarde el archivo como `datos/mediciones_tinkercad_3x3.csv`. **La vista lo carga sola al abrirse**: no hace
+   falta ningún botón durante la presentación. Para probar otro archivo sin tocar el repositorio, pulse
+   **Cargar lecturas** y elíjalo; ese archivo reemplaza al del repositorio hasta que se recargue la página.
 
 ### 7.2 Leer la comparación
 
@@ -374,7 +376,7 @@ arrancados. Marque cada prueba antes de la demo.
 | UI-11 | Editar la netlist sin cargarla. | Aviso «La netlist cambió…»; **Iniciar Simulación** y **Guardar .net** desactivados. |
 | UI-12 | **Guardar .net** y volver a importar ese archivo. | El texto importado es idéntico al guardado. |
 | UI-13 | Escribir ω = 2,5 en SOR. | Error «ω debe estar en (0, 2).» y simulación bloqueada. |
-| UI-14 | Abrir **Validación** sin lecturas. | Aviso de validación cruzada con Tinkercad. Estado **Pendiente**: 9 filas con V simulado y el resto *pendiente*. La captura aparece como pendiente si no existe. |
+| UI-14 | Abrir **Validación** con la plantilla del repositorio sin lecturas. | Aviso de validación cruzada con Tinkercad. Archivo `datos/mediciones_tinkercad_3x3.csv (repositorio)`, 0 de 9 nodos con lectura. Estado **Pendiente**: 9 filas con V simulado y el resto *pendiente*. Ficha con instrumento y condiciones de la plantilla. La captura aparece como pendiente si no existe. |
 | UI-15 | **Plantilla CSV**, rellenarla y **Cargar lecturas**. | Estado **Parcial** o **Completa**, errores por nodo, resumen y conclusión. |
 | UI-16 | Cargar un CSV con un nodo repetido. | «Línea N: El nodo X ya aparece en la línea M.» y se conservan los datos anteriores. |
 | UI-17 | Abrir **Casos**. | Un caso por escenario: definidos con mapa y veredicto; los no definidos, *pendiente*. |
