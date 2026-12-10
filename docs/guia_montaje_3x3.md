@@ -13,8 +13,7 @@ teóricos con los que se comprueba que el conexionado está bien.
 
 | Pieza | Archivo |
 | --- | --- |
-| Plantilla de mediciones físicas (vacía) | `datos/mediciones_3x3.csv` |
-| Plantilla de lecturas de Tinkercad (vacía) | `datos/mediciones_tinkercad_3x3.csv` |
+| Plantilla de mediciones físicas (vacía) | `datos/mediciones_3x3.csv` || Plantilla de lecturas de Tinkercad (vacía) | `datos/mediciones_tinkercad_3x3.csv` |
 | Formato del CSV | `docs/formato_mediciones.md` |
 | Lector y validador del CSV | `backend/capa3_traduccion/mediciones.py` |
 | Endpoint que compara simulación y medición | `POST /validacion` (`docs/contrato_api.md`) |
@@ -237,7 +236,12 @@ Vale tanto para el protoboard como para Tinkercad:
    `nodo recableado`, `resistor de 10 kΩ medido en 9.87 kΩ`. No repetir el valor,
    que ya está en `medido_V`.
 8. **Registrar metadatos** al final de la serie: `instrumento`, `fecha`,
-   `incertidumbre_V`, `condiciones`, `responsable` (§8).
+   `incertidumbre_V`, `condiciones`, `responsable` (§8). En `condiciones`,
+   anotar la **tensión real de la fuente** medida en el paso 1: la simulación
+   supone 5 V exactos, y una fuente de 4.9 V baja los nueve potenciales un 2 %.
+9. **Redactar la conclusión** después de cargar el CSV en la vista Validación,
+   con los errores que muestra la vista, y escribirla en `# conclusion:`. La vista
+   la muestra en su apartado *Conclusión*.
 
 ---
 
@@ -300,7 +304,9 @@ una medición:
 # instrumento:
 # fecha:
 # incertidumbre_V:
+# responsable:
 # condiciones: fuente de 5 V con 220 Ω en el nodo 4; enlaces de 1 kΩ; fugas de 10 kΩ
+# conclusion:
 nodo,medido_V,observacion
 0,,
 1,,
@@ -321,6 +327,8 @@ simulador externo:
 # instrumento: Tinkercad (simulador externo, no es una medición física)
 # fecha:
 # incertidumbre_V:
+# responsable:
+# conclusion:
 nodo,medido_V,observacion
 0,,
 1,,
@@ -390,7 +398,7 @@ probable:
 | Un solo nodo alto, por encima de lo que predice §9 para su zona | Falta la fuga de 10 kΩ de ese nodo | Medir la fuga a GND de ese nodo: debe dar 10 kΩ |
 | Ninguna simetría y faltan caminos a GND | Una fuga quedó entre dos nodos en lugar de llegar al riel del nodo 0 | Verificar la continuidad de cada fuga al riel del nodo 0, una por una |
 | El centro no es el mayor | La fuente está en otro nodo | Comprobar la rama de la fuente: 5 V → 220 Ω → nodo central |
-| Todo un 5–10 % bajo, mismo signo en los nueve nodos | Carga del instrumento (§7), o fuente por debajo de 5 V | Medir la fuente; revisar la impedancia de entrada del multímetro |
+| Todo un 5–10 % bajo, mismo signo en los nueve nodos | Fuente por debajo de 5 V. La red es lineal: los nueve potenciales escalan con la tensión de la fuente. La carga del instrumento (§7) no llega a ese tamaño: es ≤ 0.1 % con 10 MΩ y ~1 % con 1 MΩ | Si el cociente `medido / teórico` (§9) es el mismo en los nueve nodos, es la fuente. Medirla en vacío y anotar el valor real en `# condiciones:` |
 | Simetría correcta pero valores distintos de §9 | Diferencias reales de las resistencias (tolerancia) o fuente no exacta a 5 V | Medir los valores reales de las resistencias y anotarlos en `# condiciones:` |
 
 Si el cableado no se puede corregir en el momento, **dejar `medido_V` vacío en

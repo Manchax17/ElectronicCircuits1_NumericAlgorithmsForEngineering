@@ -5,7 +5,9 @@
 # instrumento: Tinkercad (simulador externo, no es una medición física)
 # fecha:
 # incertidumbre_V:
+# responsable:
 # condiciones: fuente de 5 V con 220 Ω en el nodo 4 (netlist 5); enlaces de 1 kΩ; fugas de 10 kΩ
+# conclusion:
 nodo,medido_V,observacion
 0,,
 1,,
