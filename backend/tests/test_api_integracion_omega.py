@@ -164,7 +164,7 @@ def test_comparar_con_omega_numerico_conserva_el_contrato(netlist_3x3: str) -> N
 
     assert [f["iteraciones"] for f in d["resultados"]] == [138, 71, 40, 50]
     assert d["mejor"] == "sor"
-    assert d["conclusion"].startswith("SOR con ω=1.6 fue el más óptimo con 40 iteraciones")
+    assert d["conclusion"].startswith("SOR con ω=1.6 fue el de menor trabajo equivalente con 40 iteraciones")
     for fila in d["resultados"]:
         if fila["metodo"] in ("sor", "ssor"):
             assert fila["omega"] == pytest.approx(1.6)

@@ -133,7 +133,9 @@ def generar_conclusion(
     mejor = orden[0]
     r_mejor = convergentes[mejor]
     frases = [
-        f"{etiqueta(mejor)} fue el más óptimo con {r_mejor.iteraciones} iteraciones"
+        # No se dice «óptimo»: el ω de SOR y SSOR es una sugerencia heurística y el
+        # criterio es de menor trabajo equivalente, no una optimalidad demostrada.
+        f"{etiqueta(mejor)} fue el de menor trabajo equivalente con {r_mejor.iteraciones} iteraciones"
         + (
             f" ({trabajo_equivalente(mejor, r_mejor.iteraciones)} barridos equivalentes)"
             if BARRIDOS_POR_ITERACION.get(mejor, 1) > 1

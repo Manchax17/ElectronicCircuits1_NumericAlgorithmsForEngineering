@@ -15,14 +15,14 @@ def test_el_mas_optimo_es_el_de_menor_trabajo() -> None:
         {"jacobi": resultado(435), "gauss_seidel": resultado(219), "sor": resultado(38), "ssor": resultado(30)},
         1.6,
     )
-    assert texto.startswith("SOR con ω=1.6 fue el más óptimo con 38 iteraciones")
+    assert texto.startswith("SOR con ω=1.6 fue el de menor trabajo equivalente con 38 iteraciones")
     assert "SSOR convergió en 30 iteraciones, equivalentes a 60 barridos" in texto
     assert "El más costoso fue Jacobi con 435 iteraciones." in texto
 
 
 def test_ssor_puede_ganar_si_su_trabajo_es_menor() -> None:
     texto = generar_conclusion({"sor": resultado(50), "ssor": resultado(20)}, 1.2)
-    assert texto.startswith("SSOR con ω=1.2 fue el más óptimo con 20 iteraciones (40 barridos equivalentes)")
+    assert texto.startswith("SSOR con ω=1.2 fue el de menor trabajo equivalente con 20 iteraciones (40 barridos equivalentes)")
 
 
 def test_reporta_los_que_no_convergen() -> None:
