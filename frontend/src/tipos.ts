@@ -74,6 +74,9 @@ export interface MetricasMetodo {
   metodo: ClaveMetodo
   nombre: string
   omega: number | null
+  omega_sugerido: number | null
+  omega_efectivo: number | null
+  estrategia_omega: string | null
   convergio: boolean
   iteraciones: number
   trabajo_equivalente: number
@@ -94,14 +97,23 @@ export interface ResultadoSimulacion extends MetricasMetodo {
   modo_demo: boolean
 }
 
+/** Fila de `POST /comparar`: métricas del método más los campos propios del comparador. */
+export interface FilaComparacion extends MetricasMetodo {
+  barridos: number
+  tiempo_mediano_s: number
+  tiempo_seleccion_omega_s: number | null
+}
+
 export interface ResultadoComparacion {
   n: number
-  omega: number
+  omega: number | null
   tolerancia: number
   max_iteraciones: number
-  resultados: MetricasMetodo[]
+  residual_admisible: number
+  resultados: FilaComparacion[]
   series: Record<ClaveMetodo, { x: number[]; y: number[] }>
   mejor: ClaveMetodo | null
+  razon: string
   conclusion: string
   modo_demo: boolean
 }
@@ -120,7 +132,8 @@ export interface ParametrosServidor {
 /** Parámetros del solver tal como los edita el usuario (texto, para validar sin perder lo escrito). */
 export interface ParametrosSolver {
   metodo: ClaveMetodo
-  omega: number
+  /** `null` = selección automática de ω (heurística de la Capa 4); un número = factor manual. */
+  omega: number | null
   tolerancia: string
   max_iteraciones: string
   limite_v: string

@@ -212,7 +212,10 @@ def seleccionar_omega_sor(
     evaluaciones: list[tuple[float, int | None]] = []
 
     if hipotesis.justificada:
-        sugerido = omega_optimo(matriz)
+        # Se reutiliza el ρ ya estimado por la comprobación de hipótesis: evita
+        # una segunda iteración de potencias idéntica (optimización de
+        # rendimiento, sin cambio de resultado).
+        sugerido = omega_optimo(matriz, rho=hipotesis.rho)
         estrategia = "young"
     else:
         evaluaciones.extend(

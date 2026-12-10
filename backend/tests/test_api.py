@@ -59,7 +59,7 @@ def test_comparar_ejecuta_los_cuatro_metodos(netlist_3x3: str) -> None:
     assert [f["iteraciones"] for f in d["resultados"]] == [138, 71, 40, 50]
     assert all("residual_max" in f and "tiempo_s" in f and "historial" in f for f in d["resultados"])
     assert d["mejor"] == "sor"
-    assert d["conclusion"].startswith("SOR con ω=1.6 fue el más óptimo con 40 iteraciones")
+    assert d["conclusion"].startswith("SOR con ω=1.6 fue el de menor trabajo equivalente con 40 iteraciones")
     assert all(min(s["y"]) > 0 for s in d["series"].values())
 
 

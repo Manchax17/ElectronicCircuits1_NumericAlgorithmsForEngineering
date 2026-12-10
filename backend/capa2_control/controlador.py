@@ -30,8 +30,10 @@ from capa3_traduccion import (
 )
 from capa4_metodos import (
     EquivalenteRed,
+    FilaComparacion,
     MatrizDispersa,
     ResultadoSolucion,
+    comparar_metodos,
     equivalente_norton,
     equivalente_thevenin,
     estimar_rama,
@@ -43,6 +45,12 @@ from capa4_metodos import (
     sor,
     ssor,
     trabajo_equivalente,
+)
+from capa4_metodos.comparador import (
+    CRITERIO_PRINCIPAL,
+    CriterioComparacion,
+    FilaCriterio,
+    criterios_de_lectura,
 )
 from capa5_servicios import (
     COLORES,
@@ -85,6 +93,17 @@ TOLERANCIA_POR_DEFECTO = 1e-8
 OMEGA_POR_DEFECTO = 1.6
 MAX_ITERACIONES_POR_DEFECTO = 10_000
 LIMITE_V_POR_DEFECTO = 4.0
+
+# Estrategia de ω que no sale de la heurística: valor manual o dataset del Modo Demo.
+ESTRATEGIA_MANUAL = "manual"
+ESTRATEGIA_DEMO = "demo"
+
+# Presupuesto reducido del barrido de ω para el camino interactivo (/simular y
+# /comparar). La biblioteca conserva 5 000 iteraciones y 3 refinamientos; aquí
+# se acepta un barrido con menos holgura para no sumar segundos a la respuesta.
+# El costo dominante de la heurística es la estimación de ρ en
+# ``comprobar_hipotesis_young``, que no depende de este presupuesto.
+PRESUPUESTO_BARRIDO_INTERACTIVO = {"max_iteraciones_barrido": 1500, "refinamientos": 1}
 
 # "Paso a paso": se guardan potenciales intermedios solo en mallas pequeñas.
 MAX_NODOS_TRAYECTORIA = 100
@@ -140,11 +159,13 @@ def _matriz(sistema: dict) -> MatrizDispersa:
     return MatrizDispersa(sistema["n"], sistema["diagonal"], sistema["vecinos"], sistema["b"])
 
 
-def _resolver(metodo: str, sistema: dict, tolerancia: float, omega: float, max_iteraciones: int) -> ResultadoSolucion:
+def _resolver(
+    metodo: str, sistema: dict, tolerancia: float, omega: float | None, max_iteraciones: int
+) -> ResultadoSolucion:
     return SOLVERS[metodo](_matriz(sistema), tolerancia, omega if metodo in USAN_OMEGA else 1.0, max_iteraciones)
 
 
-def _metricas(metodo: str, r: ResultadoSolucion, omega: float) -> dict:
+def _metricas(metodo: str, r: ResultadoSolucion, omega: float | None) -> dict:
     return {
         "metodo": metodo,
         "nombre": NOMBRES[metodo],
@@ -158,7 +179,150 @@ def _metricas(metodo: str, r: ResultadoSolucion, omega: float) -> dict:
     }
 
 
-def _trayectoria(metodo: str, sistema: dict, tolerancia: float, omega: float, iteraciones: int) -> list[dict] | None:
+def _omega_buscado(omega: float | None) -> float:
+    """ω con el que se consulta el dataset del Modo Demo.
+
+    El dataset se precalculó con ``OMEGA_POR_DEFECTO``. En modo automático
+    (``omega = None``) no hay heurística que ejecutar: se consulta con ese ω y
+    el ω del dataset se informa como efectivo con estrategia ``demo``.
+    """
+    return OMEGA_POR_DEFECTO if omega is None else omega
+
+
+def _omega_seleccionado(
+    metodo: str, matriz: MatrizDispersa, omega_manual: float | None
+) -> tuple[float | None, float | None, str | None]:
+    """ω sugerido, efectivo y estrategia de ``/simular``.
+
+    Con ``omega_manual`` numérico no se ejecuta la heurística: el valor de la
+    petición se usa tal cual y cuesta lo mismo que antes. Con ``None`` decide
+    la Capa 4 con el presupuesto interactivo. Jacobi y Gauss-Seidel no usan ω.
+    """
+    if metodo not in USAN_OMEGA:
+        return None, None, None
+    if omega_manual is not None:
+        return None, omega_manual, ESTRATEGIA_MANUAL
+    if metodo == "sor":
+        seleccion = seleccionar_omega_sor(matriz, None, **PRESUPUESTO_BARRIDO_INTERACTIVO)
+    else:
+        seleccion = seleccionar_omega_ssor(matriz, None, **PRESUPUESTO_BARRIDO_INTERACTIVO)
+    return seleccion.omega_sugerido, seleccion.omega_efectivo, seleccion.estrategia
+
+
+def _omega_precalculado(metodo: str, precalculado: dict) -> tuple[float | None, float | None, str | None]:
+    """ω del Modo Demo: sale del dataset, no de la heurística."""
+    if metodo not in USAN_OMEGA:
+        return None, None, None
+    return None, precalculado["parametros"]["omega"], ESTRATEGIA_DEMO
+
+
+def _resultado_de_fila(fila: FilaComparacion) -> ResultadoSolucion:
+    """Resultado con la forma de la Capa 4 a partir de una fila comparada.
+
+    ``/comparar`` no devuelve potenciales, así que el vector queda vacío; la
+    conclusión sólo necesita convergencia, iteraciones, residual y tiempo.
+    """
+    return ResultadoSolucion(
+        potenciales=[],
+        iteraciones=fila.iteraciones,
+        tiempo_s=fila.tiempo_mediano_s,
+        convergio=fila.convergio,
+        residual_max=fila.residual_max,
+        historial=fila.historial,
+    )
+
+
+def _fila_comparacion(fila: FilaComparacion) -> dict:
+    """Fila HTTP de ``/comparar`` a partir de la fila de la Capa 4.
+
+    ``tiempo_s`` es la mediana de las repeticiones y ``historial`` el de la
+    última, igual que en la biblioteca del comparador. ``barridos``,
+    ``tiempo_mediano_s`` y ``tiempo_seleccion_omega_s`` se informan con el
+    mismo nombre que en la Capa 4; los dos primeros repiten
+    ``trabajo_equivalente`` y ``tiempo_s`` para que el frontend no tenga que
+    deducirlos y el tercero mantiene separado el costo de elegir ω del de
+    resolver.
+    """
+    return {
+        **_metricas(fila.metodo, _resultado_de_fila(fila), fila.omega_efectivo),
+        "omega_sugerido": fila.omega_sugerido,
+        "omega_efectivo": fila.omega_efectivo,
+        "estrategia_omega": fila.estrategia_omega,
+        "barridos": fila.barridos,
+        "tiempo_mediano_s": fila.tiempo_mediano_s,
+        "tiempo_total_s": fila.tiempo_total_s,
+        "tiempo_seleccion_omega_s": fila.tiempo_seleccion_omega_s,
+    }
+
+
+def _razon_del_dataset(filas: list[dict], mejor: str | None) -> str:
+    """Justificación del mejor método cuando la respuesta sale del Modo Demo.
+
+    El dataset no guarda la razón del comparador, así que se redacta con los
+    números que sí trae (barridos equivalentes y tiempo precalculado).
+    """
+    if mejor is None:
+        return (
+            "Ningún método convergió y cumplió el residual admisible; "
+            "no se seleccionó una ejecución válida."
+        )
+    ganadora = next(fila for fila in filas if fila["metodo"] == mejor)
+    return (
+        f"{ganadora['nombre']} fue el mejor con {ganadora['barridos']} barridos "
+        f"equivalentes y {ganadora['tiempo_mediano_s']:.6g} s de tiempo mediano."
+    )
+
+
+def _detalle_omega(filas: list[dict]) -> dict:
+    """ω y costo de selección de cada método, como los pide la conclusión.
+
+    La Capa 4 recibe el ω efectivo de SOR y el de SSOR por separado: en modo
+    automático los elige la heurística y pueden diferir; en modo manual ambos
+    son el número de la petición.
+    """
+    por_metodo = {fila["metodo"]: fila for fila in filas}
+
+    def campo(metodo: str, clave: str):
+        return por_metodo.get(metodo, {}).get(clave)
+
+    return {
+        "omega_efectivo_sor": campo("sor", "omega_efectivo"),
+        "omega_efectivo_ssor": campo("ssor", "omega_efectivo"),
+        "omega_sugerido_sor": campo("sor", "omega_sugerido"),
+        "omega_sugerido_ssor": campo("ssor", "omega_sugerido"),
+        "estrategia_sor": campo("sor", "estrategia_omega"),
+        "estrategia_ssor": campo("ssor", "estrategia_omega"),
+        "tiempo_seleccion_sor": campo("sor", "tiempo_seleccion_omega_s"),
+        "tiempo_seleccion_ssor": campo("ssor", "tiempo_seleccion_omega_s"),
+    }
+
+
+def _fila_de_criterio(fila: dict) -> FilaCriterio:
+    """Métricas mínimas de una fila HTTP para los criterios de lectura."""
+    return FilaCriterio(
+        metodo=fila["metodo"],
+        iteraciones=fila["iteraciones"],
+        barridos=fila["barridos"],
+        tiempo_mediano_s=fila["tiempo_mediano_s"],
+        tiempo_total_s=fila["tiempo_total_s"],
+    )
+
+
+def _criterios_http(criterios: list[CriterioComparacion]) -> dict:
+    """Los cuatro criterios de lectura con el valor que decide cada uno."""
+    return {
+        criterio.criterio: {
+            "etiqueta": criterio.etiqueta,
+            "metodo": criterio.metodo,
+            "valor": criterio.valor,
+        }
+        for criterio in criterios
+    }
+
+
+def _trayectoria(
+    metodo: str, sistema: dict, tolerancia: float, omega: float | None, iteraciones: int
+) -> list[dict] | None:
     """Potenciales tras ``k`` iteraciones, para el control "paso a paso".
 
     Cada método parte de V = 0, así que resolver con ``max_iteraciones = k``
@@ -181,12 +345,19 @@ def _trayectoria(metodo: str, sistema: dict, tolerancia: float, omega: float, it
 def simular(
     netlist: str,
     metodo: str = "sor",
-    omega: float = OMEGA_POR_DEFECTO,
+    omega: float | None = None,
     tolerancia: float = TOLERANCIA_POR_DEFECTO,
     max_iteraciones: int = MAX_ITERACIONES_POR_DEFECTO,
     limite_v: float = LIMITE_V_POR_DEFECTO,
 ) -> dict:
-    """Resuelve la malla con un método y prepara todo lo que pinta la vista Simulación."""
+    """Resuelve la malla con un método y prepara todo lo que pinta la vista Simulación.
+
+    ``omega = None`` pide la heurística de la Capa 4 para SOR y SSOR con el
+    presupuesto interactivo del barrido; un número se usa tal cual, sin gastar
+    la heurística, igual que antes. La respuesta informa ``omega_sugerido``,
+    ``omega_efectivo`` y ``estrategia_omega`` (``None`` en Jacobi y
+    Gauss-Seidel, que no usan ω).
+    """
     validar_netlist_no_vacia(netlist)
     validar_parametros(
         metodo=metodo, tolerancia=tolerancia, omega=omega, max_iteraciones=max_iteraciones, limite_v=limite_v
@@ -194,7 +365,7 @@ def simular(
     leida = leer_netlist(netlist)
     estructura = describir_netlist(leida)
 
-    precalculado = demo.buscar(netlist, tolerancia, omega, max_iteraciones)
+    precalculado = demo.buscar(netlist, tolerancia, _omega_buscado(omega), max_iteraciones)
     if precalculado is not None:
         datos = precalculado["resultados"][metodo]
         resultado = ResultadoSolucion(
@@ -205,15 +376,21 @@ def simular(
             residual_max=datos["residual_max"],
             historial=datos["historial"],
         )
+        omega_sugerido, omega_efectivo, estrategia_omega = _omega_precalculado(metodo, precalculado)
         trayectoria = None
     else:
         sistema = construir_sistema(leida)
-        resultado = _resolver(metodo, sistema, tolerancia, omega, max_iteraciones)
-        trayectoria = _trayectoria(metodo, sistema, tolerancia, omega, resultado.iteraciones)
+        omega_sugerido, omega_efectivo, estrategia_omega = _omega_seleccionado(metodo, _matriz(sistema), omega)
+        omega_resolucion = _omega_de_resolucion(omega_efectivo)
+        resultado = _resolver(metodo, sistema, tolerancia, omega_resolucion, max_iteraciones)
+        trayectoria = _trayectoria(metodo, sistema, tolerancia, omega_resolucion, resultado.iteraciones)
 
     nodos = clasificar_nodos(resultado.potenciales, limite_v)
     return {
-        **_metricas(metodo, resultado, omega),
+        **_metricas(metodo, resultado, omega_efectivo),
+        "omega_sugerido": omega_sugerido,
+        "omega_efectivo": omega_efectivo,
+        "estrategia_omega": estrategia_omega,
         "tolerancia": tolerancia,
         "max_iteraciones": max_iteraciones,
         "limite_v": limite_v,
@@ -228,20 +405,44 @@ def simular(
 
 def comparar(
     netlist: str,
-    omega: float = OMEGA_POR_DEFECTO,
+    omega: float | None = None,
     tolerancia: float = TOLERANCIA_POR_DEFECTO,
     max_iteraciones: int = MAX_ITERACIONES_POR_DEFECTO,
 ) -> dict:
     """Ejecuta los 4 métodos sobre la misma malla y redacta la conclusión.
 
+    Delega en ``comparar_metodos`` (Capa 4): ω propio para SOR y SSOR, barridos
+    equivalentes, residual máximo, mediana de tiempos, tiempo de selección de ω
+    e ``historial`` por método. La razón del mejor método y el residual admisible
+    también salen del comparador. El mejor método es el del comparador (criterio
+    principal): converge, cumple el residual admisible ``1e-6 · max|b|`` y suma
+    menos barridos; en empate, menor tiempo mediano. ``criterios`` informa además
+    los cuatro ganadores de lectura (menos iteraciones, menos barridos, menor
+    tiempo de resolución y menor tiempo total incluida la selección de ω), que
+    pueden ser métodos distintos del principal. ``max_iteraciones_barrido`` y
+    ``refinamientos`` se reducen para el camino interactivo (ver
+    ``PRESUPUESTO_BARRIDO_INTERACTIVO``).
+
+    La conclusión recibe el ω efectivo, el sugerido, la estrategia y el tiempo de
+    selección de SOR y de SSOR por separado, así que rotula a cada uno con el
+    suyo. En Modo Demo no se inventa el costo de selección de ω: el texto dice
+    que el dataset no lo registra.
+
     Si la malla es la 50×50 precalculada con los mismos parámetros, responde
-    desde el dataset del Modo Demo (``modo_demo = True``).
+    desde el dataset del Modo Demo (``modo_demo = True``) sin ejecutar la
+    heurística; el atajo va **antes** del comparador porque recalcular ω en
+    2 500 nodos cuesta segundos.
     """
     validar_netlist_no_vacia(netlist)
     validar_parametros(tolerancia=tolerancia, omega=omega, max_iteraciones=max_iteraciones)
 
-    precalculado = demo.buscar(netlist, tolerancia, omega, max_iteraciones)
+    precalculado = demo.buscar(netlist, tolerancia, _omega_buscado(omega), max_iteraciones)
     if precalculado is not None:
+        # El dataset no trae max|b| y sus residuales precalculados (~1e-11) están
+        # muy por debajo de cualquier umbral relativo, así que ordenar por
+        # barridos y tiempo elige el mismo ganador que el criterio del comparador.
+        sistema = construir_sistema(netlist)
+        residual_admisible = _umbral_residual(_matriz(sistema))
         resultados = {
             m: ResultadoSolucion(
                 potenciales=[],
@@ -253,24 +454,68 @@ def comparar(
             )
             for m, d in precalculado["resultados"].items()
         }
-        n = precalculado["n"]
+        filas = []
+        for metodo in METODOS:
+            omega_sugerido, omega_efectivo, estrategia_omega = _omega_precalculado(metodo, precalculado)
+            filas.append(
+                {
+                    **_metricas(metodo, resultados[metodo], omega_efectivo),
+                    "omega_sugerido": omega_sugerido,
+                    "omega_efectivo": omega_efectivo,
+                    "estrategia_omega": estrategia_omega,
+                    "barridos": trabajo_equivalente(metodo, resultados[metodo].iteraciones),
+                    "tiempo_mediano_s": resultados[metodo].tiempo_s,
+                    # El dataset se generó con una sola corrida por método y no
+                    # mide la heurística: no se inventa un costo de selección ni
+                    # se suma al tiempo total.
+                    "tiempo_seleccion_omega_s": None,
+                    "tiempo_total_s": resultados[metodo].tiempo_s,
+                }
+            )
+        n = sistema["n"]
+        elegibles = [f for f in filas if f["convergio"] and f["residual_max"] <= residual_admisible]
+        mejor = (
+            min(elegibles, key=lambda f: (f["barridos"], f["tiempo_mediano_s"]))["metodo"]
+            if elegibles
+            else None
+        )
+        razon = _razon_del_dataset(filas, mejor)
+        criterios = criterios_de_lectura(_fila_de_criterio(fila) for fila in elegibles)
     else:
         sistema = construir_sistema(netlist)
-        resultados = {m: _resolver(m, sistema, tolerancia, omega, max_iteraciones) for m in METODOS}
+        comparacion = comparar_metodos(
+            _matriz(sistema),
+            tolerancia=tolerancia,
+            max_iteraciones=max_iteraciones,
+            omega_sor=omega,
+            omega_ssor=omega,
+            **PRESUPUESTO_BARRIDO_INTERACTIVO,
+        )
+        resultados = {fila.metodo: _resultado_de_fila(fila) for fila in comparacion.filas}
+        filas = [_fila_comparacion(fila) for fila in comparacion.filas]
         n = sistema["n"]
+        mejor = comparacion.mejor
+        razon = comparacion.razon
+        residual_admisible = comparacion.residual_admisible
+        criterios = comparacion.criterios
 
-    filas = [_metricas(m, resultados[m], omega) for m in METODOS]
-    convergentes = [f for f in filas if f["convergio"]]
-    mejor = min(convergentes, key=lambda f: (f["trabajo_equivalente"], f["tiempo_s"]))["metodo"] if convergentes else None
     return {
         "n": n,
         "omega": omega,
         "tolerancia": tolerancia,
         "max_iteraciones": max_iteraciones,
+        "residual_admisible": residual_admisible,
         "resultados": filas,
         "series": series_convergencia({f["metodo"]: f["historial"] for f in filas}),
         "mejor": mejor,
-        "conclusion": generar_conclusion(resultados, omega),
+        "razon": razon,
+        "criterio_principal": CRITERIO_PRINCIPAL,
+        "criterios": _criterios_http(criterios),
+        "conclusion": generar_conclusion(
+            resultados,
+            modo_demo=precalculado is not None,
+            **_detalle_omega(filas),
+        ),
         "modo_demo": precalculado is not None,
     }
 
@@ -522,6 +767,19 @@ def _equivalente(
     )
 
 
+def _umbral_residual(matriz: MatrizDispersa) -> float:
+    """Umbral de residual relativo de la Capa 5 (§7.5): ``UMBRAL_RESIDUAL · max|b|``.
+
+    El residual ``‖b − G·V‖∞`` se mide en ampere y su escala depende del
+    término independiente del sistema, así que el umbral se calcula aquí, con
+    la matriz a la vista, y no con una constante absoluta en la Capa 5. Si
+    ``b`` es nulo se conserva ``UMBRAL_RESIDUAL`` para no admitir un residual
+    de escala cero.
+    """
+    magnitud_b = max((abs(valor) for valor in matriz.b), default=0.0)
+    return UMBRAL_RESIDUAL * magnitud_b if magnitud_b else UMBRAL_RESIDUAL
+
+
 def _evaluar_drenaje(
     candidata: Candidata,
     equivalente: EquivalenteRed | None,
@@ -533,18 +791,21 @@ def _evaluar_drenaje(
     limite_v: float,
     omega_sugerido: float | None,
     omega_efectivo: float | None,
+    umbral_residual: float,
 ) -> dict:
     """Capa 4 estima y simula la candidata de la Capa 3; Capa 5 la evalúa.
 
     La aceptación usa la simulación de la malla completa, nunca la estimación
-    local. No se incluye la ``estructura`` completa (§7.6, decisión 5).
+    local. El criterio de residual es el umbral relativo que calcula la Capa 2
+    (:func:`_umbral_residual`). No se incluye la ``estructura`` completa (§7.6,
+    decisión 5).
     """
     simulacion = _simular_candidata(
         candidata.netlist, metodo, tolerancia, max_iteraciones, limite_v, omega_sugerido, omega_efectivo
     )
     cambio = candidata.cambios[0]
     estimacion = None if equivalente is None else asdict(estimar_rama(equivalente, cambio.ohmios_nominal))
-    evaluada = evaluar_candidata(candidata.a_dict(), simulacion, original, limites, UMBRAL_RESIDUAL)
+    evaluada = evaluar_candidata(candidata.a_dict(), simulacion, original, limites, umbral_residual)
     return {
         "id": evaluada["id"],
         "tipo": evaluada["tipo"],
@@ -622,10 +883,11 @@ def proponer_solucion(
 
     candidatas = []
     if TIPO_DRENAJE in alternativas and valores:
+        umbral_residual = _umbral_residual(matriz)
         candidatas = [
             _evaluar_drenaje(
                 candidata, calculado, original, limites, metodo, tolerancia,
-                max_iteraciones, limite_v, omega_sugerido, omega_efectivo,
+                max_iteraciones, limite_v, omega_sugerido, omega_efectivo, umbral_residual,
             )
             for candidata in candidatas_drenaje(netlist, a, valores, b)
         ]

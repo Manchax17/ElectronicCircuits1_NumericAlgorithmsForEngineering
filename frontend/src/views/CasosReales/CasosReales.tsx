@@ -102,7 +102,13 @@ export default function CasosReales({ servidor, errorConexion, onSimular }: Prop
             <dt>Método</dt>
             <dd>
               {NOMBRE_METODO[servidor.metodo]}
-              {servidor.metodo === 'sor' || servidor.metodo === 'ssor' ? ` (ω = ${servidor.omega})` : ''}
+              {servidor.metodo === 'sor' || servidor.metodo === 'ssor' ? ' (ω automático por matriz)' : ''}
+            </dd>
+            <dt>Selección de ω</dt>
+            <dd>
+              {servidor.metodo === 'sor' || servidor.metodo === 'ssor'
+                ? 'Automática (heurística de la Capa 4) sobre la matriz de cada caso'
+                : 'No aplica: el método no usa relajación'}
             </dd>
             <dt>Tolerancia</dt>
             <dd>{servidor.tolerancia.toExponential(0)}</dd>
@@ -132,8 +138,9 @@ export default function CasosReales({ servidor, errorConexion, onSimular }: Prop
           </div>
         </div>
         <p className="casos__nota">
-          Todos los casos se resuelven con los mismos parámetros, así que son reproducibles y comparables. Es un modelo
-          resistivo a escala de laboratorio, no certifica IEEE Std 80.
+          Todos los casos comparten método, estrategia de selección de ω, tolerancia y criterios, así que son reproducibles
+          y comparables; aun así, cada caso calcula su ω sobre su propia matriz y los factores de relajación pueden
+          diferir. Es un modelo resistivo a escala de laboratorio, no certifica IEEE Std 80.
         </p>
       </Tarjeta>
 
@@ -259,6 +266,7 @@ function TablaCasos({ casos, estados }: { casos: CasoEstudio[]; estados: Record<
               <th title="Nodos seguros / en alerta / en peligro">S / A / P</th>
               <th>Iteraciones</th>
               <th>Residual</th>
+              <th title="ω con el que se resolvió cada caso, elegido sobre su propia matriz">ω efectivo</th>
             </tr>
           </thead>
           <tbody>
@@ -290,9 +298,10 @@ function TablaCasos({ casos, estados }: { casos: CasoEstudio[]; estados: Record<
                         {!r.convergio && <small> (no convergió)</small>}
                       </td>
                       <td>{r.residual_max.toExponential(1)}</td>
+                      <td>{r.omega_efectivo === null ? '—' : r.omega_efectivo.toFixed(4)}</td>
                     </>
                   ) : (
-                    <td colSpan={6}>{vacio ?? <Pendiente />}</td>
+                    <td colSpan={7}>{vacio ?? <Pendiente />}</td>
                   )}
                 </tr>
               )
@@ -326,7 +335,8 @@ async function resolverCaso(caso: CasoEstudio, s: ParametrosServidor): Promise<E
   const resultado = await api.simular({
     netlist,
     metodo: s.metodo,
-    omega: s.omega,
+    // ω automático: cada caso lo calcula la heurística sobre su propia matriz.
+    omega: null,
     tolerancia: s.tolerancia,
     max_iteraciones: s.max_iteraciones,
     limite_v: s.limite_v,

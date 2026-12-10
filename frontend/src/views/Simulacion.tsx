@@ -8,11 +8,14 @@ import {
   IconoReiniciar,
 } from '../components/Iconos'
 import CircuitoVirtual from '../components/CircuitoVirtual'
+import EcuacionNodo from '../components/EcuacionNodo'
 import MapaCalor from '../components/MapaCalor'
 import PasoAPaso from '../components/PasoAPaso'
+import SistemaEcuaciones from '../components/SistemaEcuaciones'
 import Spinner from '../components/Spinner'
 import Tarjeta from '../components/Tarjeta'
 import VisorNetlist from '../components/VisorNetlist'
+import { derivarEcuacion, formulaNodal } from '../ecuacionNodo'
 import { COLORES, ETIQUETAS, NOMBRE_METODO, USA_OMEGA, estadoSemaforo, formatoV, porcentajeLimite } from '../semaforo'
 import { api, descargarTexto, ErrorApi } from '../services/api'
 import { cuerpoSolver, type Solicitud } from '../solicitud'
@@ -23,6 +26,19 @@ import Solucion from './Solucion'
 interface Props {
   solicitud: Solicitud
   onNueva: () => void
+}
+
+/** Texto legible de `estrategia_omega` (la clave la decide la Capa 4, no el navegador). */
+const ESTRATEGIA_OMEGA: Record<string, string> = {
+  young: 'hipótesis de Young',
+  barrido: 'barrido',
+  semilla_ssor: 'semilla SSOR',
+  manual: 'manual',
+  demo: 'Modo Demo (dataset)',
+}
+
+function textoEstrategia(estrategia: string | null): string {
+  return estrategia === null ? '—' : (ESTRATEGIA_OMEGA[estrategia] ?? estrategia)
 }
 
 /** Vista "Simulación en curso": consume POST /simular (mapa, netlist, ecuaciones, CSV) y POST /comparar. */
@@ -86,7 +102,23 @@ export default function Simulacion({ solicitud, onNueva }: Props) {
               <dt>Método</dt>
               <dd>{NOMBRE_METODO[parametros.metodo]}</dd>
               <dt>ω</dt>
-              <dd>{USA_OMEGA[parametros.metodo] ? parametros.omega.toFixed(2) : 'no aplica'}</dd>
+              <dd>
+                {USA_OMEGA[parametros.metodo]
+                  ? parametros.omega === null
+                    ? 'automático'
+                    : `manual (${parametros.omega.toFixed(2)})`
+                  : 'no aplica'}
+              </dd>
+              {USA_OMEGA[parametros.metodo] && (
+                <>
+                  <dt>ω sugerido</dt>
+                  <dd>{resultado?.omega_sugerido?.toFixed(4) ?? '—'}</dd>
+                  <dt>ω efectivo</dt>
+                  <dd>{resultado?.omega_efectivo?.toFixed(4) ?? '—'}</dd>
+                  <dt>Estrategia de ω</dt>
+                  <dd>{textoEstrategia(resultado?.estrategia_omega ?? null)}</dd>
+                </>
+              )}
               <dt>Tolerancia</dt>
               <dd>{Number(parametros.tolerancia).toExponential(0)}</dd>
               <dt>Máx. iteraciones</dt>
@@ -186,14 +218,30 @@ export default function Simulacion({ solicitud, onNueva }: Props) {
 
       <Tarjeta titulo="Análisis del Método Iterativo" icono={<IconoCalculadora />}>
         <Comparacion solicitud={solicitud} />
-        {resultado &&
-          (trayectoria ? (
-            <PasoAPaso trayectoria={trayectoria} indice={paso} onCambiar={setPaso} limite={limite} />
-          ) : (
-            <p className="aviso aviso--info">
-              El paso a paso por iteración está disponible para mallas de hasta 100 nodos (10×10).
-            </p>
-          ))}
+        {resultado && (
+          <>
+            {trayectoria ? (
+              <PasoAPaso trayectoria={trayectoria} indice={paso} onCambiar={setPaso} limite={limite} />
+            ) : (
+              <p className="aviso aviso--info">
+                El paso a paso por iteración está disponible para mallas de hasta 100 nodos (10×10).
+              </p>
+            )}
+            <EcuacionNodo
+              estructura={estructura}
+              metodo={resultado.metodo}
+              omega={resultado.omega}
+              potenciales={potencialesMostrados}
+              iteracion={trayectoria ? trayectoria[paso].iteracion : null}
+              hayTrayectoria={trayectoria !== null}
+            />
+            <SistemaEcuaciones
+              estructura={estructura}
+              potenciales={potencialesMostrados}
+              iteracion={trayectoria ? trayectoria[paso].iteracion : null}
+            />
+          </>
+        )}
       </Tarjeta>
     </main>
   )
@@ -216,7 +264,7 @@ function InfoNodo({
   const v = potenciales[nodo]
   const porcentaje = porcentajeLimite(v, limite)
   const estado = estadoSemaforo(porcentaje)
-  const ecuacion = solicitud.estructura.ecuaciones[nodo]
+  const derivacion = derivarEcuacion(solicitud.estructura, nodo)
   return (
     <div className="info-nodo">
       <div className="info-nodo__titulo">
@@ -229,7 +277,7 @@ function InfoNodo({
       </div>
       <div className="info-nodo__ecuacion">
         <span>Ecuación nodal (G en mS, I en mA):</span>
-        <code>{ecuacion.texto}</code>
+        <code>{formulaNodal(derivacion)}</code>
       </div>
     </div>
   )

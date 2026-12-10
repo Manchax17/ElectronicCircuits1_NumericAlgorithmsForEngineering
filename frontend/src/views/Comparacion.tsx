@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import GraficaConvergencia from '../components/GraficaConvergencia'
 import Spinner from '../components/Spinner'
-import { COLOR_METODO } from '../semaforo'
+import { COLOR_METODO, NOMBRE_METODO } from '../semaforo'
 import { api, ErrorApi } from '../services/api'
 import { cuerpoSolver, type Solicitud } from '../solicitud'
 import type { ResultadoComparacion } from '../tipos'
@@ -20,7 +20,8 @@ function tituloPng(solicitud: Solicitud, d: ResultadoComparacion): string {
   const malla = e.filas ? `Malla ${e.filas}×${e.columnas}` : `Red de ${e.n} nodos`
   const falla = e.nodo_falla !== null ? ` · falla en nodo ${e.nodo_falla}` : ''
   const demo = d.modo_demo ? ' · Modo Demo' : ''
-  return `Convergencia · ${malla}${falla} · ω = ${d.omega} · tolerancia ${d.tolerancia.toExponential(0)}${demo}`
+  const omega = d.omega === null ? 'ω automático por método' : `ω = ${d.omega}`
+  return `Convergencia · ${malla}${falla} · ${omega} · tolerancia ${d.tolerancia.toExponential(0)}${demo}`
 }
 
 /** Tabla de los 4 métodos (POST /comparar), curva de convergencia y conclusión automática. */
@@ -61,9 +62,10 @@ export default function Comparacion({ solicitud }: Props) {
             <tr>
               <th>Método</th>
               <th>Iteraciones</th>
-              <th>Barridos</th>
+              <th>Barridos equivalentes</th>
               <th>residual_max</th>
-              <th>Tiempo (s)</th>
+              <th>Tiempo mediano (s)</th>
+              <th title="Costo de elegir ω, informado aparte del de resolver">Selección de ω (s)</th>
             </tr>
           </thead>
           <tbody>
@@ -72,7 +74,7 @@ export default function Comparacion({ solicitud }: Props) {
                 <td>
                   <span className="punto" style={{ background: COLOR_METODO[r.metodo] }} />
                   {r.nombre}
-                  {r.omega !== null && <small> ω={r.omega}</small>}
+                  {r.omega !== null && <small> ω={r.omega.toFixed(4)}</small>}
                   {r.metodo === datos.mejor && <span className="insignia">más óptimo</span>}
                 </td>
                 <td>
@@ -80,11 +82,14 @@ export default function Comparacion({ solicitud }: Props) {
                   {!r.convergio && <span className="insignia insignia--alerta">no convergió</span>}
                 </td>
                 <td>
-                  {r.trabajo_equivalente}
+                  {r.barridos}
                   {r.metodo === 'ssor' && <small> (2 por iteración)</small>}
                 </td>
                 <td>{r.residual_max.toExponential(2)}</td>
-                <td>{r.tiempo_s.toFixed(4)}</td>
+                <td>{r.tiempo_mediano_s.toFixed(4)}</td>
+                <td>
+                  {r.tiempo_seleccion_omega_s === null ? '—' : r.tiempo_seleccion_omega_s.toFixed(4)}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -110,6 +115,14 @@ export default function Comparacion({ solicitud }: Props) {
       <div className="conclusion">
         <h3>Conclusión</h3>
         <p>{datos.conclusion}</p>
+        <p>
+          <strong>Mejor método: {datos.mejor === null ? 'ninguno' : NOMBRE_METODO[datos.mejor]}. </strong>
+          {datos.razon}
+        </p>
+        <p className="aviso aviso--info">
+          Criterio del comparador: converger, residual máximo ≤ {datos.residual_admisible.toExponential(1)} (1e-6 ·
+          max|b|) y menos barridos equivalentes; en empate, menor tiempo mediano.
+        </p>
       </div>
     </div>
   )

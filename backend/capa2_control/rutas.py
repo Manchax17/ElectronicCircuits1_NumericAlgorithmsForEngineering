@@ -30,7 +30,9 @@ class PeticionNetlist(BaseModel):
 
 class PeticionComparar(BaseModel):
     netlist: str
-    omega: float = c.OMEGA_POR_DEFECTO
+    omega: float | None = Field(
+        default=None, description="null: la Capa 4 sugiere ω para SOR y SSOR; un número lo fija."
+    )
     tolerancia: float = c.TOLERANCIA_POR_DEFECTO
     max_iteraciones: int = c.MAX_ITERACIONES_POR_DEFECTO
 

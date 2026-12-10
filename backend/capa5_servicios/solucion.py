@@ -31,7 +31,13 @@ import math
 from .semaforo import UMBRAL_ALERTA, clasificar_nodos, veredicto
 
 UMBRAL_RESIDUAL = 1e-6
-"""Residual ``‖b − G·V‖∞`` máximo admitido (propuesta pendiente de acordar con L)."""
+"""Factor del residual relativo: el umbral efectivo es ``1e-6 · max|b|``.
+
+La Capa 2 calcula ese umbral con la matriz del sistema y lo pasa como
+``umbral_residual`` a :func:`evaluar_candidata`, que así no necesita conocer la
+matriz. El valor por defecto del parámetro queda para llamadores que no
+disponen de ``b``: equivale a un término independiente de magnitud 1.
+"""
 
 SERIE_E12 = (10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82)
 """Mantisas E12 multiplicadas por 10 para operar con enteros."""
@@ -253,6 +259,9 @@ def evaluar_candidata(
 
     ``candidata`` trae ``id``, ``tipo``, ``cambios`` y ``netlist`` (Capa 3);
     ``simulacion`` y ``original`` son bloques de :func:`resumen_simulacion`.
+    ``umbral_residual`` es el **absoluto** que corresponde al problema: la Capa
+    2 lo calcula como ``UMBRAL_RESIDUAL · max|b|``, de modo que el criterio sea
+    relativo a la escala del sistema y comparable con el del comparador.
     Un límite ``None`` produce ``cumple: None`` y no bloquea la aceptación.
     ``rama`` informa los máximos entre las ramas nuevas.
     """
