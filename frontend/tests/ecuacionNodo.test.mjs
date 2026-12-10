@@ -1,10 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  UMBRAL_MATRIZ_DENSA,
+  admiteMatrizDensa,
   aplicacionNodo,
+  construirSistema,
   contarNoNulos,
   derivarEcuacion,
   dispersion,
+  etiquetaSimbolica,
+  formulaFila,
   formulaMetodo,
   formulaNodal,
   formatearMili,
@@ -190,6 +195,111 @@ test('cada método declara su fórmula de actualización con el ω efectivo', ()
   assert.match(formulaMetodo('gauss_seidel', null), /V_j\^\(k\+1\)/)
   assert.match(formulaMetodo('sor', 1.2), /ω = 1\.2$/)
   assert.match(formulaMetodo('ssor', 1.35), /barrido directo[\s\S]*barrido inverso[\s\S]*ω = 1\.35$/)
+})
+
+test('el sistema completo se arma desde los campos estructurados', () => {
+  const sistema = construirSistema(estructura3x3)
+  assert.equal(sistema.n, 9)
+  assert.equal(sistema.nnz, 33)
+  assert.equal(Number(sistema.dispersion.toFixed(4)), 59.2593)
+  assert.equal(sistema.ecuaciones.length, 9)
+  assert.equal(
+    sistema.ecuaciones.reduce((total, fila) => total + 1 + fila.terminos.length, 0),
+    sistema.nnz,
+  )
+
+  const fila4 = sistema.ecuaciones[4]
+  assert.deepEqual(fila4, {
+    nodo: 4,
+    diagonal_mS: 8.645454545454546,
+    terminos: [
+      { nodo: 1, g_mS: -1 },
+      { nodo: 3, g_mS: -1 },
+      { nodo: 5, g_mS: -1 },
+      { nodo: 7, g_mS: -1 },
+    ],
+    b_mA: 22.727272727272727,
+  })
+  assert.equal(fila4.diagonal_mS, 8.645454545454546)
+  assert.equal(fila4.terminos.length, 4)
+  assert.equal(fila4.b_mA, 22.727272727272727)
+  assert.equal(formulaFila(fila4), '8.6455·V4 − 1·V1 − 1·V3 − 1·V5 − 1·V7 = 22.7273 mA')
+  assert.deepEqual(Object.keys(fila4).sort(), ['b_mA', 'diagonal_mS', 'nodo', 'terminos'])
+
+  // El texto de la netlist no entra al sistema (S3).
+  const conTexto = {
+    ...estructura3x3,
+    ecuaciones: ecuaciones.map((ecuacion) => ({ ...ecuacion, texto: 'TEXTO PROHIBIDO' })),
+  }
+  assert.deepEqual(construirSistema(conTexto), sistema)
+  assert.ok(!JSON.stringify(construirSistema(conTexto)).includes('TEXTO PROHIBIDO'))
+})
+
+test('la matriz densa se admite sólo hasta el umbral', () => {
+  assert.ok(UMBRAL_MATRIZ_DENSA >= 9 && UMBRAL_MATRIZ_DENSA < 100)
+  assert.equal(admiteMatrizDensa(9), true)
+  assert.equal(admiteMatrizDensa(UMBRAL_MATRIZ_DENSA), true)
+  assert.equal(admiteMatrizDensa(UMBRAL_MATRIZ_DENSA + 1), false)
+  assert.equal(admiteMatrizDensa(100), false)
+  assert.equal(admiteMatrizDensa(400), false)
+  assert.equal(admiteMatrizDensa(2500), false)
+})
+
+test('la incógnita del nodo se etiqueta como Vn', () => {
+  assert.equal(etiquetaSimbolica(0), 'V0')
+  assert.equal(etiquetaSimbolica(4), 'V4')
+  assert.equal(etiquetaSimbolica(2499), 'V2499')
+})
+
+/** Malla 50×50 con la forma real del backend: 2 500 nodos y 12 300 coeficientes no nulos. */
+function estructura50x50() {
+  const lado = 50
+  const n = lado * lado
+  const ecuaciones = []
+  for (let nodo = 0; nodo < n; nodo++) {
+    const fila = Math.floor(nodo / lado)
+    const columna = nodo % lado
+    const terminos = []
+    if (columna > 0) terminos.push({ nodo: nodo - 1, g_mS: -1 })
+    if (columna < lado - 1) terminos.push({ nodo: nodo + 1, g_mS: -1 })
+    if (fila > 0) terminos.push({ nodo: nodo - lado, g_mS: -1 })
+    if (fila < lado - 1) terminos.push({ nodo: nodo + lado, g_mS: -1 })
+    ecuaciones.push({ nodo, diagonal_mS: 1 + terminos.length, terminos, b_mA: 0 })
+  }
+  return {
+    n,
+    filas: lado,
+    columnas: lado,
+    separacion_m: null,
+    nodo_falla: 0,
+    enlaces: [],
+    fugas: [],
+    fuentes: [],
+    ecuaciones,
+  }
+}
+
+test('la malla de 50×50 se consulta por filas y no se materializa la matriz densa', () => {
+  const sistema = construirSistema(estructura50x50())
+  assert.equal(sistema.n, 2500)
+  assert.equal(sistema.nnz, 12300)
+  assert.equal(Number(sistema.dispersion.toFixed(4)), 99.8032)
+  assert.equal(admiteMatrizDensa(sistema.n), false)
+
+  const primera = paginaDeNodos(sistema.n, 0, 20)
+  assert.equal(primera.indices.length, 20)
+  assert.equal(sistema.ecuaciones[primera.indices[0]].nodo, 0)
+  assert.equal(sistema.ecuaciones[primera.indices[0]].terminos.length, 2)
+
+  const ultima = paginaDeNodos(sistema.n, 999, 20)
+  assert.equal(ultima.pagina, 124)
+  assert.deepEqual([ultima.desde, ultima.hasta], [2480, 2500])
+  assert.equal(ultima.indices.length, 20)
+  assert.equal(sistema.ecuaciones[ultima.indices.at(-1)].nodo, 2499)
+
+  const fueraDeRango = paginaDeNodos(sistema.n, 5000, 20)
+  assert.equal(fueraDeRango.pagina, 124)
+  assert.equal(fueraDeRango.indices.length, 20)
 })
 
 test('la fórmula se aplica al nodo con el vector mostrado', () => {

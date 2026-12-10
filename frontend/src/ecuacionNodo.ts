@@ -67,6 +67,26 @@ export interface AplicacionNodo {
   expresion: string
 }
 
+/** Fila del sistema A·x = b armada desde los campos estructurados, sin `texto`. */
+export interface FilaSistema {
+  nodo: number
+  diagonal_mS: number
+  terminos: { nodo: number; g_mS: number }[]
+  b_mA: number
+}
+
+export interface SistemaNodal {
+  n: number
+  /** Coeficientes no nulos de A: la diagonal más los acoplamientos. */
+  nnz: number
+  /** Porcentaje de ceros: 100·(1 − nnz/n²). */
+  dispersion: number
+  ecuaciones: FilaSistema[]
+}
+
+/** Hasta este tamaño la matriz n×n se puede mostrar entera; más arriba se consulta por filas. */
+export const UMBRAL_MATRIZ_DENSA = 25
+
 /** Coeficientes no nulos de la matriz dispersa: la diagonal más los acoplamientos. */
 export function contarNoNulos(ecuaciones: Ecuacion[]): number {
   return ecuaciones.reduce((total, ecuacion) => total + 1 + ecuacion.terminos.length, 0)
@@ -81,6 +101,32 @@ export function dispersion(nnz: number, n: number): number {
     throw new RangeError(`nnz debe ser un número no negativo (recibido ${nnz}).`)
   }
   return 100 * (1 - nnz / n ** 2)
+}
+
+/** `true` si el sistema cabe como matriz densa en pantalla. */
+export function admiteMatrizDensa(n: number): boolean {
+  return n <= UMBRAL_MATRIZ_DENSA
+}
+
+/** Nombre de la incógnita del nodo en el vector x. */
+export function etiquetaSimbolica(nodo: number): string {
+  return `V${nodo}`
+}
+
+/**
+ * Sistema completo armado desde los campos estructurados de `estructura`.
+ * No lee `ecuaciones[i].texto` (S3) ni materializa la matriz: `nnz` y la
+ * dispersión salen de los coeficientes que el backend ya entrega.
+ */
+export function construirSistema(estructura: Estructura): SistemaNodal {
+  const ecuaciones: FilaSistema[] = estructura.ecuaciones.map((ecuacion) => ({
+    nodo: ecuacion.nodo,
+    diagonal_mS: ecuacion.diagonal_mS,
+    terminos: ecuacion.terminos.map((termino) => ({ nodo: termino.nodo, g_mS: termino.g_mS })),
+    b_mA: ecuacion.b_mA,
+  }))
+  const nnz = contarNoNulos(estructura.ecuaciones)
+  return { n: estructura.n, nnz, dispersion: dispersion(nnz, estructura.n), ecuaciones }
 }
 
 /**
@@ -259,16 +305,28 @@ export function aplicacionNodo(
   return { valorActual, acoplamientos, residuo, valorNuevo, expresion }
 }
 
+/** Ecuación completa de una fila `G_ii·V_i − … = b_i` con los números del backend. */
+export function formulaFila(fila: FilaSistema): string {
+  const izquierda = [
+    `${formatearNumero(fila.diagonal_mS)}·${etiquetaSimbolica(fila.nodo)}`,
+    ...fila.terminos.map(
+      (termino) =>
+        ` ${termino.g_mS < 0 ? '−' : '+'} ${formatearNumero(Math.abs(termino.g_mS))}·${etiquetaSimbolica(termino.nodo)}`,
+    ),
+  ].join('')
+  return `${izquierda} = ${formatearMiliamperios(fila.b_mA)}`
+}
+
 /** Ecuación completa `G_ii·V_i − … = b_i` con los números crudos del backend. */
 export function formulaNodal(derivacion: DerivacionNodal): string {
-  const izquierda = derivacion.conductancias
-    .map((conductancia) =>
-      conductancia.nodo === null
-        ? `${formatearNumero(conductancia.g_mS)}·V${derivacion.nodo}`
-        : ` ${conductancia.g_mS < 0 ? '−' : '+'} ${formatearNumero(Math.abs(conductancia.g_mS))}·V${conductancia.nodo}`,
-    )
-    .join('')
-  return `${izquierda} = ${formatearMiliamperios(derivacion.b_mA)}`
+  return formulaFila({
+    nodo: derivacion.nodo,
+    diagonal_mS: derivacion.diagonal_mS,
+    terminos: derivacion.conductancias.flatMap((conductancia) =>
+      conductancia.nodo === null ? [] : [{ nodo: conductancia.nodo, g_mS: conductancia.g_mS }],
+    ),
+    b_mA: derivacion.b_mA,
+  })
 }
 
 /** Signo menos tipográfico para presentar (no cambia el número). */

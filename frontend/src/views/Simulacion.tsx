@@ -11,6 +11,7 @@ import CircuitoVirtual from '../components/CircuitoVirtual'
 import EcuacionNodo from '../components/EcuacionNodo'
 import MapaCalor from '../components/MapaCalor'
 import PasoAPaso from '../components/PasoAPaso'
+import SistemaEcuaciones from '../components/SistemaEcuaciones'
 import Spinner from '../components/Spinner'
 import Tarjeta from '../components/Tarjeta'
 import VisorNetlist from '../components/VisorNetlist'
@@ -233,6 +234,11 @@ export default function Simulacion({ solicitud, onNueva }: Props) {
               potenciales={potencialesMostrados}
               iteracion={trayectoria ? trayectoria[paso].iteracion : null}
               hayTrayectoria={trayectoria !== null}
+            />
+            <SistemaEcuaciones
+              estructura={estructura}
+              potenciales={potencialesMostrados}
+              iteracion={trayectoria ? trayectoria[paso].iteracion : null}
             />
           </>
         )}
