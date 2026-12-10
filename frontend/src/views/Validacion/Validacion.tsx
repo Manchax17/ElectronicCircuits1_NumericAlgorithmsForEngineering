@@ -29,9 +29,6 @@ const ESTADOS: Record<EstadoValidacion, { etiqueta: string; clase: string }> = {
 
 const FICHA: { clave: string; titulo: string }[] = [
   { clave: 'instrumento', titulo: 'Instrumento' },
-  { clave: 'fecha', titulo: 'Fecha' },
-  { clave: 'incertidumbre_V', titulo: 'Incertidumbre' },
-  { clave: 'responsable', titulo: 'Responsable' },
   { clave: 'condiciones', titulo: 'Condiciones' },
 ]
 
@@ -202,7 +199,7 @@ export default function Validacion({ servidor, errorConexion }: Props) {
           <dl className="resumen validacion__ficha">
             {FICHA.map(({ clave, titulo }) => (
               <Dato key={clave} titulo={titulo}>
-                {metadatos[clave] ? formatoMetadato(clave, metadatos[clave]) : <Pendiente />}
+                {metadatos[clave] || <Pendiente />}
               </Dato>
             ))}
             <Dato titulo="Simulación">
@@ -239,19 +236,6 @@ export default function Validacion({ servidor, errorConexion }: Props) {
           </div>
         )}
         {comparacion && comparacion.resumen.n_medidos > 0 && <Resumen comparacion={comparacion} />}
-      </Tarjeta>
-
-      <Tarjeta titulo="Conclusión">
-        {metadatos.conclusion ? (
-          <div className="conclusion">
-            <p>{metadatos.conclusion}</p>
-          </div>
-        ) : (
-          <p className="validacion__pendiente-texto">
-            <Pendiente /> El equipo la redacta tras cargar las lecturas y la escribe en el CSV como{' '}
-            <code># conclusion: …</code>
-          </p>
-        )}
       </Tarjeta>
     </main>
   )
@@ -412,10 +396,6 @@ function mensaje(e: unknown): string {
 
 function formatoFirmado(v: number): string {
   return `${v > 0 ? '+' : v < 0 ? '−' : ''}${formatoV(Math.abs(v))}`
-}
-
-function formatoMetadato(clave: string, valor: string): string {
-  return clave === 'incertidumbre_V' && !/v\s*$/i.test(valor) ? `± ${valor} V` : valor
 }
 
 /** Plantilla vacía para las lecturas de Tinkercad: solo encabezados y nodos, nunca lecturas. */
