@@ -282,7 +282,7 @@ nodo,medido_V,observacion
 ### 7.2 Leer la comparación
 
 - **Estado:** **Pendiente** si no hay lecturas, **Parcial** si faltan algunas y **Completa** si están las nueve.
-- **Ficha:** instrumento, fecha, incertidumbre, responsable y condiciones, tomados del CSV.
+- **Ficha:** instrumento y condiciones, tomados del CSV, y el método con el que se simuló.
 - **Captura de Tinkercad:** se muestra si existe `frontend/public/validacion/tinkercad_3x3.png`.
 - **Tabla por nodo:**
 
@@ -295,7 +295,6 @@ nodo,medido_V,observacion
 | Error relativo | 100·\|error\| / \|V Tinkercad\|. Aparece como *omitido* cuando la lectura es menor que 0,01 V o que la incertidumbre declarada, porque ese porcentaje no tendría significado. |
 
 - **Resumen:** error absoluto medio y máximo, sesgo, error relativo medio y máximo, y nodos sin lectura.
-- **Conclusión:** el texto de la línea `# conclusion:` del CSV.
 
 Todos los errores los calcula el backend. Si el CSV tiene un problema, por ejemplo un nodo repetido, se muestra
 con su línea: «Línea 3: El nodo 0 ya aparece en la línea 2.». Si el backend aún no ofrece la validación, la
@@ -384,7 +383,7 @@ arrancados. Marque cada prueba antes de la demo.
 | UI-12 | **Guardar .net** y volver a importar ese archivo. | El texto importado es idéntico al guardado. |
 | UI-13 | Elegir **Manual** en la selección de ω y poner 2,5 en SOR. | Error «ω debe estar en (0, 2).» y simulación bloqueada. Con **Automático** el slider se oculta y ω lo elige el backend. |
 | UI-14 | Abrir **Validación** con la plantilla del repositorio sin lecturas. | Aviso de validación cruzada con Tinkercad. Archivo `datos/mediciones_tinkercad_3x3.csv (repositorio)`, 0 de 9 nodos con lectura. Estado **Pendiente**: 9 filas con V simulado y el resto *pendiente*. Ficha con instrumento y condiciones de la plantilla. La captura aparece como pendiente si no existe. |
-| UI-15 | **Plantilla CSV**, rellenarla y **Cargar lecturas**. | Estado **Parcial** o **Completa**, errores por nodo, resumen y conclusión. |
+| UI-15 | **Plantilla CSV**, rellenarla y **Cargar lecturas**. | Estado **Parcial** o **Completa**, errores por nodo y resumen. |
 | UI-16 | Cargar un CSV con un nodo repetido. | «Línea N: El nodo X ya aparece en la línea M.» y se conservan los datos anteriores. |
 | UI-17 | Abrir **Casos**. | Un caso por escenario: definidos con mapa y veredicto; los no definidos, *pendiente*. |
 | UI-18 | En un caso, pulsar **Abrir en Simulación**. | La vista Simulación muestra la red del caso. |
