@@ -59,4 +59,11 @@ La caché por huella de matriz colapsa esas 5 estimaciones en 1 **sin cambiar un
 
 **L1** — Ampliación de alcance autorizada sobre `feat/integrar-omega-comparador`, conservando lo ya implementado (commits `12a5a7f` y `3a44383`, 314 pruebas).
 
-**L2** — Diagnóstico: la causa del costo no es la representación matricial ni el método, sino la **estimación repetida de ρ sobre la misma matriz** (2 veces en SOR, 3 en SSOR, con valores idénticos) sumada a una iteración de potencias que nunca corta antes del tope por una tolerancia inalcanzable con ρ ≈ 0.975.
+**L3** — Cierre, decidido por el usuario al dar por completada la integración funcional:
+
+- **Residual:** se conserva el criterio relativo `1e-6 · max|b|` tal como está. El piso absoluto de `1e-12` A **no se implementa**; queda como posible mejora futura documentada en `docs/criterios_aceptacion.md`.
+- **50×50 fuera del Modo Demo (~10 s tras la optimización):** se conserva como **observación documentada**. No se modifican tolerancias, estimación del radio espectral ni estrategias de selección para bajar más el tiempo.
+- **Concurrencia:** la caché de ρ queda cubierta por `backend/tests/test_omega_cache_concurrencia.py` (matrices iguales, matrices distintas, cota bajo carga y limpieza concurrente).
+- La rama queda lista para revisión de Ospino y posterior integración en `develop`. Sin push ni merge.
+
+**L4** — Diagnóstico: la causa del costo no es la representación matricial ni el método, sino la **estimación repetida de ρ sobre la misma matriz** (2 veces en SOR, 3 en SSOR, con valores idénticos) sumada a una iteración de potencias que nunca corta antes del tope por una tolerancia inalcanzable con ρ ≈ 0.975.
