@@ -46,7 +46,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', alCambiar)
   }, [])
 
-  // Al abrir: parámetros por defecto del servidor y la malla 3×3 del montaje, sin mostrar errores de validación.
+  // Al abrir: parámetros por defecto del servidor y la malla 3×3 de referencia, sin mostrar errores de validación.
   useEffect(() => {
     Promise.all([api.parametros(), api.malla(3, 3, null)])
       .then(([p, malla]) => {

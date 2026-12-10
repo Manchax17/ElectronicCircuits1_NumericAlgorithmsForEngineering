@@ -26,7 +26,7 @@ No son mediciones físicas.
 
 | id | escenario | filas × columnas | incógnitas | nodo de falla (0-based) | zona de la falla |
 | --- | --- | --- | ---: | ---: | --- |
-| `caso-1` | Malla 3×3 (montaje físico) | 3 × 3 | 9 | 4 | centro |
+| `caso-1` | Malla 3×3 (validada en Tinkercad) | 3 × 3 | 9 | 4 | centro |
 | `caso-2` | Malla 10×10 con falla central | 10 × 10 | 100 | 55 | centro |
 | `caso-3` | Malla 20×20 con falla en la esquina | 20 × 20 | 400 | 0 | esquina (fila 0, columna 0) |
 
@@ -313,9 +313,10 @@ seguridad: el semáforo indica dónde mirar, no si la instalación es segura.
   práctica; son un modelo resistivo a escala de laboratorio.
 - **No son una validación experimental.** Los nueve potenciales del `caso-1` son
   una predicción del modelo, comprobada numéricamente con una solución directa
-  independiente. `datos/mediciones_3x3.csv` sigue siendo la plantilla vacía: las
-  nueve mediciones físicas están pendientes y el contraste está previsto en
-  `docs/guia_montaje_3x3.md` §9.
+  independiente. El equipo decidió no hacer el montaje físico: el `caso-1` se
+  contrasta con las lecturas de Tinkercad (`datos/mediciones_tinkercad_3x3.csv`),
+  que son una validación cruzada entre simuladores, no una medición.
+  `datos/mediciones_3x3.csv` queda como plantilla física vacía.
 - **El `caso-2` y el `caso-3` no existen como montaje.** Son mallas sintéticas
   generadas por `POST /malla` con los parámetros del proyecto; no hay protoboard
   de 100 ni de 400 nodos.

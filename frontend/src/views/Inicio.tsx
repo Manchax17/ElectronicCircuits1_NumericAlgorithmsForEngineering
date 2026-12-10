@@ -171,7 +171,7 @@ export default function Inicio({ estado, setEstado, servidor, errorConexion, onI
             <label>
               Malla
               <select value={estado.plantilla} onChange={(e) => setEstado({ plantilla: e.target.value, nodoFalla: '' })}>
-                {(servidor?.mallas ?? [{ filas: 3, columnas: 3, etiqueta: '3×3 (montaje físico)' }]).map((m) => (
+                {(servidor?.mallas ?? [{ filas: 3, columnas: 3, etiqueta: '3×3 (validada en Tinkercad)' }]).map((m) => (
                   <option key={m.etiqueta} value={`${m.filas}x${m.columnas}`}>
                     {m.etiqueta}
                   </option>
